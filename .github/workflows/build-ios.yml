@@ -1,0 +1,67 @@
+name: Build PodWalk iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode 16
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer 2>/dev/null || \
+          sudo xcode-select -s /Applications/Xcode_16.1.app/Contents/Developer 2>/dev/null || \
+          sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer 2>/dev/null || \
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project & Build Unsigned IPA
+        run: |
+          set -euo pipefail
+          if [ -f "retro-music-ios/project.yml" ]; then
+            cd retro-music-ios
+          fi
+
+          xcodegen generate
+
+          xcodebuild \
+            -project PodWalk.xcodeproj \
+            -scheme PodWalk \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+          APP_PATH="build/Build/Products/Release-iphoneos/PodWalk.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: PodWalk.app not found at $APP_PATH"
+            exit 1
+          fi
+
+          rm -rf Payload PodWalk.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry PodWalk.ipa Payload
+          ls -lh PodWalk.ipa
+
+      - name: Upload PodWalk.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PodWalk-iOS18-IPA
+          path: |
+            PodWalk.ipa
+            retro-music-ios/PodWalk.ipa
+          if-no-files-found: error
+          retention-days: 30

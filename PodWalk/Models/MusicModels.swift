@@ -1,0 +1,162 @@
+import Foundation
+import MediaPlayer
+import UIKit
+
+enum PlayerMode: String, CaseIterable, Identifiable {
+    case ipod = "iPod Classic"
+    case walkman = "Walkman"
+
+    var id: String { rawValue }
+}
+
+enum IPodChassisStyle: String, CaseIterable, Identifiable {
+    case silver = "經典銀"
+    case black = "曜石黑"
+    case u2Red = "黑紅特別版"
+
+    var id: String { rawValue }
+}
+
+enum WalkmanStyle: String, CaseIterable, Identifiable {
+    case tpsL2Blue = "TPS-L2 經典藍銀"
+    case wmGunmetal = "WM 鈦灰金屬"
+    case wmAmber = "黑金夜光"
+
+    var id: String { rawValue }
+}
+
+enum ShuffleOption: String, CaseIterable {
+    case off = "關閉"
+    case songs = "隨機歌曲"
+
+    var mpMode: MPMusicShuffleMode {
+        switch self {
+        case .off: return .off
+        case .songs: return .songs
+        }
+    }
+}
+
+enum RepeatOption: String, CaseIterable {
+    case none = "關閉"
+    case all = "全部循環"
+    case one = "單曲循環"
+
+    var mpMode: MPMusicRepeatMode {
+        switch self {
+        case .none: return .none
+        case .all: return .all
+        case .one: return .one
+        }
+    }
+}
+
+struct PodTrack: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let artist: String
+    let album: String
+    let duration: TimeInterval
+    let artworkImage: UIImage?
+    let mediaItem: MPMediaItem?
+    let accentHex: UInt32
+
+    static func == (lhs: PodTrack, rhs: PodTrack) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+
+    init(
+        id: String,
+        title: String,
+        artist: String,
+        album: String,
+        duration: TimeInterval,
+        artworkImage: UIImage? = nil,
+        mediaItem: MPMediaItem? = nil,
+        accentHex: UInt32 = 0x3A86FF
+    ) {
+        self.id = id
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.duration = duration
+        self.artworkImage = artworkImage
+        self.mediaItem = mediaItem
+        self.accentHex = accentHex
+    }
+
+    init(mediaItem: MPMediaItem) {
+        self.id = String(mediaItem.persistentID)
+        self.title = mediaItem.title ?? "未知曲目"
+        self.artist = mediaItem.artist ?? "未知藝人"
+        self.album = mediaItem.albumTitle ?? "未知專輯"
+        self.duration = mediaItem.playbackDuration
+        self.artworkImage = nil
+        self.mediaItem = mediaItem
+        self.accentHex = 0x3A86FF
+    }
+
+    func loadArtwork(size: CGSize = CGSize(width: 320, height: 320)) -> UIImage? {
+        if let artworkImage {
+            return artworkImage
+        }
+        return mediaItem?.artwork?.image(at: size)
+    }
+}
+
+struct PodAlbum: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let artist: String
+    let tracks: [PodTrack]
+
+    var representativeTrack: PodTrack? { tracks.first }
+
+    static func == (lhs: PodAlbum, rhs: PodAlbum) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+struct PodArtist: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let tracks: [PodTrack]
+
+    static func == (lhs: PodArtist, rhs: PodArtist) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+struct PodPlaylist: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let tracks: [PodTrack]
+
+    static func == (lhs: PodPlaylist, rhs: PodPlaylist) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+enum DemoCatalog {
+    static let tracks: [PodTrack] = [
+        PodTrack(id: "demo-1", title: "Midnight Drive 1984", artist: "Tokyo Cassette Club", album: "Neon Expressway", duration: 238, accentHex: 0x2B59C3),
+        PodTrack(id: "demo-2", title: "Plastic Breeze", artist: "Haruka Sato", album: "Summer Side A", duration: 254, accentHex: 0xE63946),
+        PodTrack(id: "demo-3", title: "Click Wheel Memories", artist: "Cupertino Acoustic", album: "1000 Songs", duration: 196, accentHex: 0x457B9D),
+        PodTrack(id: "demo-4", title: "Chrome Tape Type II", artist: "Analog FM", album: "Magnetic Dreams", duration: 271, accentHex: 0xF4A261),
+        PodTrack(id: "demo-5", title: "Rain on Shibuya Crossing", artist: "Tokyo Cassette Club", album: "Neon Expressway", duration: 215, accentHex: 0x2A9D8F),
+        PodTrack(id: "demo-6", title: "Sunday Morning Walkman", artist: "Haruka Sato", album: "Summer Side A", duration: 203, accentHex: 0x6D597A),
+        PodTrack(id: "demo-7", title: "Pocket Symphony", artist: "Cupertino Acoustic", album: "1000 Songs", duration: 249, accentHex: 0x1D3557),
+        PodTrack(id: "demo-8", title: "Auto-Reverse Side B", artist: "Analog FM", album: "Magnetic Dreams", duration: 227, accentHex: 0xE76F51)
+    ]
+}
+
+extension TimeInterval {
+    var formattedMMSS: String {
+        guard isFinite && !isNaN && self >= 0 else { return "0:00" }
+        let total = Int(self)
+        let mins = total / 60
+        let secs = total % 60
+        return String(format: "%d:%02d", mins, secs)
+    }
+}

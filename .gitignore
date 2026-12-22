@@ -1,0 +1,7 @@
+*.xcodeproj
+build/
+Payload/
+PodWalk.ipa
+.DS_Store
+xcuserdata/
+DerivedData/
