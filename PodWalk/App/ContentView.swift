@@ -35,6 +35,11 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(settings.playerMode == .ipod && settings.ipodChassis == .silver ? .light : .dark)
+        .onChange(of: settings.playerMode) { newMode in
+            if newMode != .walkmanDigital {
+                musicManager.restorePreMoodTrackAndPlayIfNeeded()
+            }
+        }
         .sheet(isPresented: $showPermissionsSheet) {
             PermissionOnboardingView(musicManager: musicManager, settings: settings)
         }

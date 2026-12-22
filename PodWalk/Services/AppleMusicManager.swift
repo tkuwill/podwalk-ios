@@ -527,12 +527,12 @@ final class AppleMusicManager: ObservableObject {
         isPlaying = true
 
         if delaySeconds <= 0 {
-            play(tracks: queue, startingAt: 0, overrideShuffle: .off)
+            play(tracks: queue, startingAt: 0, overrideShuffle: .off, isMoodChannel: true)
         } else {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.pendingMoodPlayWorkItem = nil
-                self.play(tracks: queue, startingAt: 0, overrideShuffle: .off)
+                self.play(tracks: queue, startingAt: 0, overrideShuffle: .off, isMoodChannel: true)
             }
             pendingMoodPlayWorkItem = work
             DispatchQueue.main.asyncAfter(deadline: .now() + delaySeconds, execute: work)
@@ -648,13 +648,18 @@ final class AppleMusicManager: ObservableObject {
         tracks: [PodTrack],
         startingAt index: Int = 0,
         initialTime: TimeInterval = 0,
-        overrideShuffle: MPMusicShuffleMode? = nil
+        overrideShuffle: MPMusicShuffleMode? = nil,
+        isMoodChannel: Bool = false
     ) {
         guard !tracks.isEmpty else { return }
         let safeIndex = max(0, min(index, tracks.count - 1))
         pendingMoodPlayWorkItem?.cancel()
         pendingMoodPlayWorkItem = nil
         pendingRestorePreMoodOnNowPlaying = false
+        if !isMoodChannel {
+            activeMoodChannelKind = nil
+            preMoodSnapshot = nil
+        }
         shouldRestartFromBeginning = false
         isFastSeeking = false
         isRefillingMoodQueue = false
