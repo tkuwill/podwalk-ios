@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum IPodMenuPage: Equatable {
+enum IPodMenuPage: Hashable {
     case root
     case music
     case playlists
@@ -277,12 +277,13 @@ struct IPodScreenView: View {
                                     }
                                 }
                             )
-                            .id(index)
                         }
                     }
                 }
+                .id(page)
                 .onChange(of: selectedIndex) { newValue in
-                    proxy.scrollTo(newValue, anchor: .center)
+                    guard newValue >= 0 && newValue < rows.count else { return }
+                    proxy.scrollTo(rows[newValue].id, anchor: .center)
                 }
             }
 

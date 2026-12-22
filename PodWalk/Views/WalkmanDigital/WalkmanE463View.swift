@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum E463ScreenPage: Equatable {
+private enum E463ScreenPage: Hashable {
     case nowPlaying
     case coverScroll
     case homeGrid
@@ -28,7 +28,7 @@ private enum E463ScreenPage: Equatable {
     }
 }
 
-private enum E463OptionPage: Equatable {
+private enum E463OptionPage: Hashable {
     case root
     case eq
     case color
@@ -769,19 +769,21 @@ struct WalkmanE463View: View {
                                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                                             .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
                                     )
-                                    .id(idx)
                                 }
                             }
                             .padding(.vertical, 4)
                             .padding(.leading, 6)
                             .padding(.trailing, items.count > 5 ? 16 : 6)
                         }
+                        .id(currentPage)
                         .onChange(of: listIndex) { newValue in
+                            guard newValue >= 0 && newValue < items.count else { return }
+                            let targetId = items[newValue].id
                             if isListFastScrolling {
-                                proxy.scrollTo(newValue, anchor: .center)
+                                proxy.scrollTo(targetId, anchor: .center)
                             } else {
                                 withAnimation(.easeOut(duration: 0.12)) {
-                                    proxy.scrollTo(newValue, anchor: .center)
+                                    proxy.scrollTo(targetId, anchor: .center)
                                 }
                             }
                         }
@@ -888,7 +890,7 @@ struct WalkmanE463View: View {
             ZStack(alignment: .trailing) {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 2) {
+                        VStack(spacing: 2) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
                                 let isSelected = (idx == safeIdx)
                                 HStack(spacing: 8) {
@@ -924,16 +926,17 @@ struct WalkmanE463View: View {
                                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                                         .fill(isSelected ? highlightAccent.opacity(0.48) : Color.clear)
                                 )
-                                .id(idx)
                             }
                         }
                         .padding(.vertical, 5)
                         .padding(.leading, 8)
                         .padding(.trailing, rows.count > 5 ? 18 : 8)
                     }
+                    .id(page)
                     .onChange(of: currentOptionSelection) { newValue in
+                        guard newValue >= 0 && newValue < rows.count else { return }
                         withAnimation(.easeOut(duration: 0.12)) {
-                            proxy.scrollTo(newValue, anchor: .center)
+                            proxy.scrollTo(rows[newValue].id, anchor: .center)
                         }
                     }
                 }

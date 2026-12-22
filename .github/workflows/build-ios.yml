@@ -29,7 +29,18 @@ jobs:
           xcrun simctl list runtimes || true
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          if curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip" -o /tmp/xcodegen.zip \
+            && unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen_pkg \
+            && [ -x /tmp/xcodegen_pkg/xcodegen/bin/xcodegen ]; then
+            sudo mkdir -p /usr/local/bin /usr/local/share/xcodegen
+            sudo cp -f /tmp/xcodegen_pkg/xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+            sudo cp -Rf /tmp/xcodegen_pkg/xcodegen/share/xcodegen/* /usr/local/share/xcodegen/
+            xcodegen --version
+          else
+            brew install xcodegen
+          fi
 
       - name: Generate Xcode Project & Build Unsigned IPA
         run: |
