@@ -54,6 +54,7 @@ final class AppleMusicManager: ObservableObject {
     private var shouldRestartFromBeginning: Bool = false
     private var isFastSeeking: Bool = false
     private var playbackGeneration: Int = 0
+    private var isTransitioningPlayback: Bool = false
     private var cancellables = Set<AnyCancellable>()
 
     private struct PreMoodPlaybackSnapshot {
@@ -389,21 +390,16 @@ final class AppleMusicManager: ObservableObject {
         guard !snap.queue.isEmpty else { return }
 
         let safeIdx = max(0, min(snap.index, snap.queue.count - 1))
-        play(tracks: snap.queue, startingAt: safeIdx)
-
-        let targetTime = snap.time
-        if targetTime > 1.0 && targetTime < max(0, snap.queue[safeIdx].duration - 2.0) {
-            seek(to: targetTime)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
-                guard let self, self.isPlaying else { return }
-                if abs(self.currentTime - targetTime) > 1.5 {
-                    self.seek(to: targetTime)
-                }
-            }
-        }
+        let dur = snap.queue[safeIdx].duration
+        let resumeTime = (snap.time > 1.0 && snap.time < max(0, dur - 2.0)) ? snap.time : 0
+        play(tracks: snap.queue, startingAt: safeIdx, initialTime: resumeTime)
     }
 
     func pausePlayback() {
+        pendingMoodPlayWorkItem?.cancel()
+        pendingMoodPlayWorkItem = nil
+        playbackGeneration += 1
+        isTransitioningPlayback = false
         if isDemoMode {
             isPlaying = false
             demoSynth.pause()
@@ -594,7 +590,7 @@ final class AppleMusicManager: ObservableObject {
 
     // MARK: - Playback Controls
 
-    func play(tracks: [PodTrack], startingAt index: Int = 0) {
+    func play(tracks: [PodTrack], startingAt index: Int = 0, initialTime: TimeInterval = 0) {
         guard !tracks.isEmpty else { return }
         let safeIndex = max(0, min(index, tracks.count - 1))
         pendingRestorePreMoodOnNowPlaying = false
@@ -602,18 +598,21 @@ final class AppleMusicManager: ObservableObject {
         isFastSeeking = false
         isRefillingMoodQueue = false
 
+        let clampedStart = max(0, min(initialTime, max(0, tracks[safeIndex].duration - 1)))
+
         if isDemoMode || tracks[safeIndex].mediaItem == nil {
             isDemoMode = true
+            isTransitioningPlayback = false
             demoQueue = tracks
             demoIndex = safeIndex
             currentQueue = tracks
             currentTrack = tracks[safeIndex]
             duration = tracks[safeIndex].duration
-            currentTime = 0
+            currentTime = clampedStart
             isPlaying = true
             currentQueueCount = tracks.count
             currentQueueIndex = safeIndex
-            demoSynth.play(trackIndex: demoSeed(for: tracks[safeIndex], fallback: safeIndex), atTime: 0)
+            demoSynth.play(trackIndex: demoSeed(for: tracks[safeIndex], fallback: safeIndex), atTime: clampedStart)
             return
         }
 
@@ -621,22 +620,23 @@ final class AppleMusicManager: ObservableObject {
         let mediaItems = tracks.compactMap { $0.mediaItem }
         guard !mediaItems.isEmpty else { return }
 
-        // Update UI state immediately with zero main-thread hitch
+        // Update UI state immediately with zero main-thread hitch.
+        // Mark `isTransitioningPlayback = true` so transient `.stopped/.paused` notifications
+        // emitted by `setQueue` do NOT overwrite `isPlaying` before `play()` executes!
         playbackGeneration += 1
         let expectedGen = playbackGeneration
+        isTransitioningPlayback = true
         let mpShuffle = shuffleOption.mpMode
         let mpRepeat = repeatOption.mpMode
 
         currentQueue = tracks
         currentTrack = tracks[safeIndex]
         duration = tracks[safeIndex].duration
-        currentTime = 0
+        currentTime = clampedStart
         isPlaying = true
         currentQueueCount = mediaItems.count
         currentQueueIndex = safeIndex
 
-        // Dispatch heavy MPMusicPlayerController IPC (setQueue + async prepareToPlay) off the main thread
-        // so switching channels or tracks never freezes the iPhone UI.
         let sysPlayer = self.player
         musicIPCQueue.async { [weak self] in
             let collection = MPMediaItemCollection(items: mediaItems)
@@ -648,9 +648,22 @@ final class AppleMusicManager: ObservableObject {
             sysPlayer.repeatMode = mpRepeat
             sysPlayer.prepareToPlay { _ in
                 Task { @MainActor [weak self] in
-                    guard let self, self.playbackGeneration == expectedGen, self.isPlaying else { return }
-                    sysPlayer.currentPlaybackTime = 0
+                    guard let self, self.playbackGeneration == expectedGen else { return }
                     sysPlayer.play()
+                    if clampedStart > 0 {
+                        sysPlayer.currentPlaybackTime = clampedStart
+                    } else {
+                        sysPlayer.currentPlaybackTime = 0
+                    }
+                    self.isPlaying = true
+                    // Release transition lock after Music daemon reports playing state
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                        guard let self, self.playbackGeneration == expectedGen else { return }
+                        self.isTransitioningPlayback = false
+                        if clampedStart > 1.0 && abs(sysPlayer.currentPlaybackTime - clampedStart) > 2.0 {
+                            sysPlayer.currentPlaybackTime = clampedStart
+                        }
+                    }
                 }
             }
         }
@@ -681,10 +694,11 @@ final class AppleMusicManager: ObservableObject {
             return
         }
 
-        if player.playbackState == .playing {
-            player.pause()
-            isPlaying = false
+        if player.playbackState == .playing || isPlaying {
+            pausePlayback()
         } else {
+            playbackGeneration += 1
+            isTransitioningPlayback = false
             if shouldRestartFromBeginning {
                 shouldRestartFromBeginning = false
                 currentTime = 0
@@ -708,6 +722,10 @@ final class AppleMusicManager: ObservableObject {
     }
 
     func stop() {
+        pendingMoodPlayWorkItem?.cancel()
+        pendingMoodPlayWorkItem = nil
+        playbackGeneration += 1
+        isTransitioningPlayback = false
         shouldRestartFromBeginning = true
         isFastSeeking = false
         if isDemoMode {
@@ -965,7 +983,7 @@ final class AppleMusicManager: ObservableObject {
     }
 
     private func syncNowPlayingFromSystem() {
-        guard !isDemoMode else { return }
+        guard !isDemoMode, !isTransitioningPlayback else { return }
         guard let item = player.nowPlayingItem else { return }
         let track = PodTrack(mediaItem: item)
         currentTrack = track
@@ -986,7 +1004,7 @@ final class AppleMusicManager: ObservableObject {
     }
 
     private func syncPlaybackStateFromSystem() {
-        guard !isDemoMode else { return }
+        guard !isDemoMode, !isTransitioningPlayback else { return }
         isPlaying = (player.playbackState == .playing)
     }
 }
