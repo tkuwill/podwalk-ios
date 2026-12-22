@@ -567,8 +567,9 @@ struct WalkmanE463View: View {
     }
 
     /// Authentic NWZ-E453 Real-Hardware Cover Belt:
-    /// Centered vertical album strip that pulls back and tilts diagonally in 3D space when scrolling up/down,
-    /// snaps back flat & framed when stopping, and zooms in smoothly when pressing Center Play.
+    /// All covers lie on ONE flat, coplanar vertical filmstrip (zero staircase effect).
+    /// Pressing DOWN shifts the whole flat belt left & tilts left; pressing UP shifts right & tilts right.
+    /// Stopping smoothly pulls the belt back to dead-center flat with the golden selection frame.
     private func walkmanConveyorCoverView(entries: [E463CoverEntry], safeIdx: Int, isCompact: Bool) -> some View {
         let count = entries.count
         let selected = entries[safeIdx]
@@ -581,40 +582,34 @@ struct WalkmanE463View: View {
         let upperBound = min(count - 1, safeIdx + windowRadius)
         let visibleIndices: [Int] = lowerBound <= upperBound ? Array(lowerBound...upperBound) : []
 
-        // Real NWZ-E453 pulls the belt back into 3D perspective and tilts diagonally sideways while sliding
-        let slideTiltY: Double = isSliding ? (lastCoverStepDirection >= 0 ? -28.0 : 28.0) : 0.0
-        let slideTiltX: Double = isSliding ? (lastCoverStepDirection >= 0 ? 10.0 : -10.0) : 0.0
+        // Unified rigid-plane transform applied to the ENTIRE flat belt (matches real NWZ-E453 00:02 & 00:07)
+        let isMovingDown = (lastCoverStepDirection >= 0)
+        let beltScale: CGFloat = isSliding ? 0.66 : 1.0
+        let beltOffsetX: CGFloat = isSliding ? (isMovingDown ? -26.0 : 26.0) : 0.0
+        let beltTiltY: Double = isSliding ? (isMovingDown ? 30.0 : -30.0) : 0.0
+        let beltTiltZ: Double = isSliding ? (isMovingDown ? -7.0 : 7.0) : 0.0
 
         return ZStack {
-            // Centered 3D Conveyor Belt
+            // Single flat coplanar conveyor belt container
             ZStack {
                 ForEach(visibleIndices, id: \.self) { idx in
                     let offset = idx - safeIdx
                     let absOffset = abs(offset)
                     let isCenter = (offset == 0)
 
-                    let ySpacing: CGFloat = isSliding
-                        ? (artSize * 0.78)
-                        : (artSize * 1.12)
+                    // Uniform coplanar vertical spacing along the flat belt (zero per-card tilt or x-step!)
+                    let ySpacing: CGFloat = artSize * 1.14
                     let yOffset: CGFloat = CGFloat(offset) * ySpacing + (showText ? -14 : 0)
 
-                    // Diagonal perspective drift while sliding (top recedes to one side, bottom leans opposite)
-                    let xDriftDir: CGFloat = (lastCoverStepDirection >= 0) ? -1.0 : 1.0
-                    let xOffset: CGFloat = isSliding
-                        ? (CGFloat(offset) * 14.0 * xDriftDir)
-                        : 0.0
-
-                    let scale: CGFloat = {
+                    let itemScale: CGFloat = {
                         if isConfirmingCover {
-                            return isCenter ? 1.38 : 0.55
+                            return isCenter ? 1.38 : 0.60
                         }
                         if isSliding {
-                            // Pulled back into depth, keeping spaced covers clearly readable like real NWZ-E453
-                            return max(0.50, 0.68 - CGFloat(absOffset) * 0.045)
+                            // Keep all covers uniform size on the flat belt so the strip looks completely flat
+                            return 1.0
                         } else {
-                            if isCenter { return 1.0 }
-                            if absOffset == 1 { return 0.72 }
-                            return 0.52
+                            return isCenter ? 1.0 : 0.78
                         }
                     }()
 
@@ -623,7 +618,7 @@ struct WalkmanE463View: View {
                             return isCenter ? 1.0 : 0.0
                         }
                         if isSliding {
-                            return max(0.18, 0.92 - Double(absOffset) * 0.18)
+                            return max(0.16, 0.92 - Double(absOffset) * 0.20)
                         } else {
                             if isCenter { return 1.0 }
                             if absOffset == 1 { return 0.42 }
@@ -631,7 +626,7 @@ struct WalkmanE463View: View {
                         }
                     }()
 
-                    let frameColor: Color = (isCenter && !isSliding) ? Color(hex: 0xFCD34D) : Color.white.opacity(0.20)
+                    let frameColor: Color = (isCenter && !isSliding) ? Color(hex: 0xFCD34D) : Color.white.opacity(0.18)
                     let frameWidth: CGFloat = (isCenter && !isSliding) ? 2.4 : 0.8
 
                     ArtworkView(track: entries[idx].track, size: artSize, cornerRadius: 3)
@@ -640,31 +635,29 @@ struct WalkmanE463View: View {
                                 .stroke(frameColor, lineWidth: frameWidth)
                         )
                         .shadow(
-                            color: (isCenter && !isSliding) ? Color(hex: 0xFCD34D).opacity(0.45) : Color.black.opacity(0.55),
-                            radius: (isCenter && !isSliding) ? 10 : 5,
+                            color: (isCenter && !isSliding) ? Color(hex: 0xFCD34D).opacity(0.45) : Color.black.opacity(0.45),
+                            radius: (isCenter && !isSliding) ? 10 : 4,
                             x: 0,
-                            y: 3
+                            y: 2
                         )
-                        .scaleEffect(scale)
-                        .rotation3DEffect(
-                            .degrees(slideTiltY),
-                            axis: (x: 0, y: 1, z: 0),
-                            perspective: 0.52
-                        )
-                        .rotation3DEffect(
-                            .degrees(slideTiltX),
-                            axis: (x: 1, y: 0, z: 0),
-                            perspective: 0.55
-                        )
-                        .offset(x: xOffset, y: yOffset)
+                        .scaleEffect(itemScale)
+                        .offset(y: yOffset)
                         .opacity(opacity)
-                        .zIndex(100.0 - Double(absOffset))
+                        .zIndex(isCenter ? 10 : 1)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-            .animation(.interactiveSpring(response: 0.22, dampingFraction: 0.84), value: safeIdx)
-            .animation(.spring(response: 0.28, dampingFraction: 0.82), value: isSliding)
+            .scaleEffect(beltScale)
+            .rotationEffect(.degrees(beltTiltZ))
+            .rotation3DEffect(
+                .degrees(beltTiltY),
+                axis: (x: 0, y: 1, z: 0),
+                perspective: 0.48
+            )
+            .offset(x: beltOffsetX)
+            .animation(isSliding ? .easeOut(duration: 0.16) : .interactiveSpring(response: 0.24, dampingFraction: 0.85), value: safeIdx)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: isSliding)
+            .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isMovingDown)
             .animation(.easeOut(duration: 0.20), value: isConfirmingCover)
 
             // Optional sleek bottom metadata strip (centered covers stay unobstructed!)
@@ -1767,12 +1760,20 @@ struct WalkmanE463View: View {
     }
 
     private func progressiveWaterfallStep(elapsed: TimeInterval, totalCount: Int) -> Int {
-        switch elapsed {
-        case ..<0.55: return 1
-        case ..<1.30: return 2
-        case ..<2.15: return 4
-        case ..<3.10: return 7
-        default: return min(12, max(1, totalCount / 18))
+        if settings.e463CoverStyle == .walkmanConveyor {
+            // Graceful NWZ-E453 conveyor belt cadence matching real hardware video
+            switch elapsed {
+            case ..<1.45: return 1
+            case ..<2.85: return 2
+            default: return min(3, max(1, totalCount / 40))
+            }
+        } else {
+            switch elapsed {
+            case ..<0.70: return 1
+            case ..<1.55: return 2
+            case ..<2.50: return 4
+            default: return min(6, max(1, totalCount / 30))
+            }
         }
     }
 
@@ -1782,14 +1783,15 @@ struct WalkmanE463View: View {
         waterfallTickCount = 0
         verticalHoldStartDate = Date()
         waterfallTimer?.invalidate()
-        waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.085, repeats: true) { _ in
+        let interval: TimeInterval = (settings.e463CoverStyle == .walkmanConveyor) ? 0.15 : 0.105
+        waterfallTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
             Task { @MainActor in
                 guard isWaterfallScrolling else { return }
                 waterfallTickCount += 1
                 let elapsed = Date().timeIntervalSince(verticalHoldStartDate ?? Date())
                 let step = progressiveWaterfallStep(elapsed: elapsed, totalCount: coverEntries.count)
                 stepCoverScroll(by: direction * step)
-                if waterfallTickCount % 2 == 0 {
+                if settings.e463CoverStyle == .walkmanConveyor || waterfallTickCount % 2 == 0 {
                     HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                 }
             }
