@@ -147,6 +147,14 @@ enum L10nKey: String {
     case optionTitle
     case optionEQ
     case optionColor
+    case optionCoverSettings
+    case optionCoverUnit
+    case optionCoverStyle
+    case optionCoverShowText
+    case coverUnitSongs
+    case coverUnitAlbums
+    case coverStyleConveyor
+    case coverStyleCascade
     case optionShuffle
     case optionRepeat
     case optionSleep
@@ -550,6 +558,38 @@ enum L10n {
             .zhHant: "機身配色", .en: "Chassis Color", .ja: "本体カラー", .ko: "바디 색상",
             .fr: "Couleur du boîtier", .de: "Gehäusefarbe", .ru: "Цвет корпуса", .es: "Color de carcasa"
         ],
+        .optionCoverSettings: [
+            .zhHant: "封面瀏覽設定", .en: "Cover Scroll", .ja: "ジャケット検索設定", .ko: "앨범 탐색 설정",
+            .fr: "Pochettes", .de: "Cover-Ansicht", .ru: "Настройки обложек", .es: "Vista de carátulas"
+        ],
+        .optionCoverUnit: [
+            .zhHant: "瀏覽單位", .en: "Browse By", .ja: "表示単位", .ko: "탐색 기준",
+            .fr: "Parcourir par", .de: "Durchsuchen nach", .ru: "Режим списка", .es: "Explorar por"
+        ],
+        .optionCoverStyle: [
+            .zhHant: "瀑布視覺樣式", .en: "Scroll Style", .ja: "スクロール演出", .ko: "스크롤 스타일",
+            .fr: "Style défilement", .de: "Scroll-Stil", .ru: "Стиль прокрутки", .es: "Estilo visual"
+        ],
+        .optionCoverShowText: [
+            .zhHant: "顯示曲目文字", .en: "Show Track Info", .ja: "曲情報を表示", .ko: "곡 정보 표시",
+            .fr: "Afficher infos", .de: "Titelinfos zeigen", .ru: "Показывать текст", .es: "Mostrar texto"
+        ],
+        .coverUnitSongs: [
+            .zhHant: "逐首歌曲", .en: "Songs", .ja: "曲ごと", .ko: "곡 단위",
+            .fr: "Par titre", .de: "Einzelne Titel", .ru: "По песням", .es: "Por canción"
+        ],
+        .coverUnitAlbums: [
+            .zhHant: "逐張專輯", .en: "Albums", .ja: "アルバムごと", .ko: "앨범 단위",
+            .fr: "Par album", .de: "Alben (eindeutig)", .ru: "По альбомам", .es: "Por álbum"
+        ],
+        .coverStyleConveyor: [
+            .zhHant: "實機輸送帶", .en: "Walkman Belt", .ja: "実機ベルト風", .ko: "워크맨 벨트",
+            .fr: "Ruban Walkman", .de: "Walkman-Band", .ru: "Лента Walkman", .es: "Cinta Walkman"
+        ],
+        .coverStyleCascade: [
+            .zhHant: "卡片側疊", .en: "Card Cascade", .ja: "カード重なり", .ko: "카드 캐스케이드",
+            .fr: "Cascade cartes", .de: "Karten-Kaskade", .ru: "Каскад карт", .es: "Cascada cartas"
+        ],
         .optionShuffle: [
             .zhHant: "隨機播放", .en: "Shuffle Mode", .ja: "シャッフル再生", .ko: "임의 재생",
             .fr: "Lecture aléatoire", .de: "Zufallswiedergabe", .ru: "Перемешивание", .es: "Modo aleatorio"
@@ -712,6 +752,24 @@ extension RepeatOption {
         case .none: return L10n.t(.repeatOff, lang)
         case .all: return L10n.t(.repeatAll, lang)
         case .one: return L10n.t(.repeatOne, lang)
+        }
+    }
+}
+
+extension WalkmanCoverBrowseUnit {
+    func localizedName(_ lang: AppLanguage) -> String {
+        switch self {
+        case .songs: return L10n.t(.coverUnitSongs, lang)
+        case .albums: return L10n.t(.coverUnitAlbums, lang)
+        }
+    }
+}
+
+extension WalkmanCoverScrollStyle {
+    func localizedName(_ lang: AppLanguage) -> String {
+        switch self {
+        case .walkmanConveyor: return L10n.t(.coverStyleConveyor, lang)
+        case .cardCascade: return L10n.t(.coverStyleCascade, lang)
         }
     }
 }

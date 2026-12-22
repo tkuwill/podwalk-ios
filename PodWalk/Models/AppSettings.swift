@@ -23,6 +23,18 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(e463EQ.rawValue, forKey: "pw_e463EQ") }
     }
 
+    @Published var e463CoverBrowseUnit: WalkmanCoverBrowseUnit {
+        didSet { UserDefaults.standard.set(e463CoverBrowseUnit.rawValue, forKey: "pw_e463CoverBrowseUnit") }
+    }
+
+    @Published var e463CoverStyle: WalkmanCoverScrollStyle {
+        didSet { UserDefaults.standard.set(e463CoverStyle.rawValue, forKey: "pw_e463CoverStyle") }
+    }
+
+    @Published var e463CoverShowText: Bool {
+        didSet { UserDefaults.standard.set(e463CoverShowText, forKey: "pw_e463CoverShowText") }
+    }
+
     @Published var hapticsEnabled: Bool {
         didSet { UserDefaults.standard.set(hapticsEnabled, forKey: "pw_hapticsEnabled") }
     }
@@ -46,6 +58,9 @@ final class AppSettings: ObservableObject {
         self.walkmanStyle = WalkmanStyle(rawValue: defaults.string(forKey: "pw_walkmanStyle") ?? "") ?? .tpsL2Blue
         self.e463Color = WalkmanE463Color(rawValue: defaults.string(forKey: "pw_e463Color") ?? "") ?? .deepBlue
         self.e463EQ = WalkmanEQPreset(rawValue: defaults.string(forKey: "pw_e463EQ") ?? "") ?? .clearBass
+        self.e463CoverBrowseUnit = WalkmanCoverBrowseUnit(rawValue: defaults.string(forKey: "pw_e463CoverBrowseUnit") ?? "") ?? .albums
+        self.e463CoverStyle = WalkmanCoverScrollStyle(rawValue: defaults.string(forKey: "pw_e463CoverStyle") ?? "") ?? .walkmanConveyor
+        self.e463CoverShowText = defaults.object(forKey: "pw_e463CoverShowText") as? Bool ?? true
         self.hapticsEnabled = defaults.object(forKey: "pw_hapticsEnabled") as? Bool ?? true
         self.clickSoundEnabled = defaults.object(forKey: "pw_clickSoundEnabled") as? Bool ?? true
         let savedSens = defaults.double(forKey: "pw_wheelSensitivity")

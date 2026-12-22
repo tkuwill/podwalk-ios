@@ -61,6 +61,20 @@ enum WalkmanEQPreset: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum WalkmanCoverBrowseUnit: String, CaseIterable, Identifiable {
+    case songs = "songs"
+    case albums = "albums"
+
+    var id: String { rawValue }
+}
+
+enum WalkmanCoverScrollStyle: String, CaseIterable, Identifiable {
+    case walkmanConveyor = "walkmanConveyor"
+    case cardCascade = "cardCascade"
+
+    var id: String { rawValue }
+}
+
 enum ShuffleOption: String, CaseIterable {
     case off = "關閉"
     case songs = "隨機歌曲"

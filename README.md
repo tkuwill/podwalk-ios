@@ -45,7 +45,7 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
    - Backlit digital LCD readout with tactile mechanical deck buttons (`REW`, `PLAY/PAUSE`, `FF`, `STOP` restarting cleanly from `0:00`, `Library`) and heavy haptic feedback.
    - Three deck styles: **1979 Classic Blue/Silver**, **Gunmetal Titanium**, and **Amber Nightglow**.
 3. **Digital PW-463**
-   - Authentic non-touchscreen glossy dark display operated 100% by hardware controls: **3×3 Home Grid**, **12-band live spectrum visualizer**, **hierarchical Walkman OPTION menus**, **long-press `◀◀` / `▶▶` fast-forward/rewind**, and **`▲` / `▼` Album Cover Scroll with left-tilted waterfall cascade on long press**.
+   - Authentic non-touchscreen glossy dark display operated 100% by hardware controls: **3×3 Home Grid**, **12-band live spectrum visualizer**, **hierarchical Walkman OPTION menus**, **long-press `◀◀` / `▶▶` fast-forward/rewind**, and customizable **`▲` / `▼` Cover Scroll** (choose **Unique Albums** with `BACK → Album Tracks` or **Songs**, toggle **Track Info Text**, and switch between the **Real Walkman 3D Tilted Belt** and **Card Cascade** styles).
    - Anodized metallic body (**Deep Blue**, **Obsidian Black**, **Crimson Red**) with progressive long-press list acceleration and vertical scrollbar indicator.
    - *Note: Because iOS does not allow third-party apps to intercept Apple Music audio streams, the on-screen EQ badge is a nostalgic visual indicator. To adjust real Apple Music EQ, go to iPhone **Settings → Apps → Music → EQ**.*
 
@@ -102,7 +102,7 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
    - 背光數位 LCD 螢幕 + 機械按鍵下壓手感與重擊震動回饋（`REW`、`PLAY/PAUSE`、`FF`、`STOP` 停止並從頭播放、`選歌`）。
    - 支援三款機身風格：**1979 經典藍銀**、**鈦灰金屬**、**黑金夜光**。
 3. **Digital PW-463（數位隨身聽模式）**
-   - 還原純硬體非觸控高對比深色螢幕，100% 透過底部按鍵操作：支援 **3×3 九宮格主選單**、**12 段動態頻譜條**、**Walkman 階層式 `OPTION` 設定選單**、**長按 `◀◀` / `▶▶` 快退快轉**，以及 **`▲` / `▼` 專輯封面瀏覽與長按左傾瀑布流**。
+   - 還原純硬體非觸控高對比深色螢幕，100% 透過底部按鍵操作：支援 **3×3 九宮格主選單**、**12 段動態頻譜條**、**Walkman 階層式 `OPTION` 設定選單**、**長按 `◀◀` / `▶▶` 快退快轉**，以及可自由客製的 **`▲` / `▼` 專輯封面瀏覽**（可切換**逐張專輯不重複**且按 `BACK` 顯示該專輯歌曲／**逐首歌曲**、**曲目文字開關**，以及**實機立體輸送帶**／**卡片側疊**雙風格）。
    - 陽極氧化金屬機身（**PW-463 寶藍 / 曜石黑 / 魅惑紅**）搭配漸進加速清單捲動與右側垂直捲軸指示器。
    - *註：因 iOS 系統不開放第三方 App 攔截 Apple Music 串流音訊，畫面上的 EQ 徽章僅為懷舊視覺顯示；如需調整 Apple Music 實際等化器，請至 iPhone「設定 → App → 音樂 → 等化器」。*
 
