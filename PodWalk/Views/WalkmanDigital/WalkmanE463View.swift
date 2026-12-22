@@ -1058,23 +1058,21 @@ struct WalkmanE463View: View {
 
     private func progressiveListStep(elapsed: TimeInterval, totalCount: Int) -> Int {
         switch elapsed {
-        case ..<0.50: return 1
-        case ..<1.15: return 3
-        case ..<1.85: return 7
-        case ..<2.65: return 15
-        case ..<3.50: return 28
-        default: return max(40, totalCount / 25)
+        case ..<0.60: return 1
+        case ..<1.35: return 2
+        case ..<2.20: return 4
+        case ..<3.15: return 8
+        default: return 14
         }
     }
 
     private func progressiveWaterfallStep(elapsed: TimeInterval, totalCount: Int) -> Int {
         switch elapsed {
-        case ..<0.45: return 1
-        case ..<1.05: return 2
-        case ..<1.75: return 5
-        case ..<2.55: return 10
-        case ..<3.45: return 20
-        default: return max(30, totalCount / 30)
+        case ..<0.55: return 1
+        case ..<1.30: return 2
+        case ..<2.15: return 4
+        case ..<3.10: return 7
+        default: return 12
         }
     }
 
