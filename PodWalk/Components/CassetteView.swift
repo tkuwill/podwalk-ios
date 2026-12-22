@@ -5,6 +5,7 @@ struct CassetteView: View {
     let isPlaying: Bool
     let progress: Double // 0.0 ... 1.0
     let style: WalkmanStyle
+    var language: AppLanguage = .zhHant
     var deckHeight: CGFloat = 216
 
     var body: some View {
@@ -81,12 +82,12 @@ struct CassetteView: View {
                             Spacer(minLength: 0)
                         }
 
-                        Text(track?.title ?? "NO TAPE LOADED")
+                        Text(track?.title ?? L10n.t(.cassetteNoTape, language))
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.black)
                             .lineLimit(1)
 
-                        Text(track?.artist ?? "點擊下方「選歌」載入音樂")
+                        Text(track?.artist ?? L10n.t(.cassetteTapEjectHint, language))
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(Color(hex: 0x4B5563))
                             .lineLimit(1)

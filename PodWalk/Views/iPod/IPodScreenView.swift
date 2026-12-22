@@ -11,21 +11,23 @@ enum IPodMenuPage: Equatable {
     case albumTracks(PodAlbum)
     case songs
     case settings
+    case language
     case nowPlaying
 
-    var title: String {
+    func title(_ lang: AppLanguage) -> String {
         switch self {
         case .root: return "PodWalk"
-        case .music: return "音樂"
-        case .playlists: return "播放列表"
+        case .music: return L10n.t(.music, lang)
+        case .playlists: return L10n.t(.playlists, lang)
         case .playlistTracks(let p): return p.name
-        case .artists: return "藝人"
+        case .artists: return L10n.t(.artists, lang)
         case .artistTracks(let a): return a.name
-        case .albums: return "專輯"
+        case .albums: return L10n.t(.albums, lang)
         case .albumTracks(let a): return a.title
-        case .songs: return "歌曲"
-        case .settings: return "設定"
-        case .nowPlaying: return "正在播放"
+        case .songs: return L10n.t(.songs, lang)
+        case .settings: return L10n.t(.settings, lang)
+        case .language: return L10n.t(.ipodLanguage, lang)
+        case .nowPlaying: return L10n.t(.nowPlaying, lang)
         }
     }
 }
@@ -57,16 +59,11 @@ struct IPodMenuRow: Identifiable {
 
 struct IPodScreenView: View {
     @ObservedObject var musicManager: AppleMusicManager
+    let language: AppLanguage
     let page: IPodMenuPage
     let rows: [IPodMenuRow]
     let selectedIndex: Int
     let isScrubbing: Bool
-    var hapticsEnabled: Bool = true
-    var clickSoundEnabled: Bool = false
-    let onRowTap: (Int) -> Void
-    var onScrubIndex: ((Int) -> Void)? = nil
-
-    @State private var isDraggingScrollbar: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -75,7 +72,7 @@ struct IPodScreenView: View {
                 .background(Color(hex: 0x9BA3AE))
 
             if page == .nowPlaying {
-                IPodNowPlayingView(musicManager: musicManager, isScrubbing: isScrubbing)
+                IPodNowPlayingView(musicManager: musicManager, language: language, isScrubbing: isScrubbing)
             } else if page == .root {
                 splitRootContent
             } else {
@@ -105,7 +102,7 @@ struct IPodScreenView: View {
                     .foregroundColor(Color(hex: 0x4A4F57))
             }
 
-            Text(page.title)
+            Text(page.title(language))
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(.black)
                 .lineLimit(1)
@@ -163,7 +160,7 @@ struct IPodScreenView: View {
         }
     }
 
-    // MARK: - Split-Screen Root Menu (iPod Classic 6th/7th Gen signature)
+    // MARK: - Split-Screen Root Menu (Classic 6th/7th Gen signature)
 
     private var splitRootContent: some View {
         GeometryReader { geo in
@@ -178,7 +175,6 @@ struct IPodScreenView: View {
                     .fill(Color(hex: 0xD0D5DD))
                     .frame(width: 1)
 
-                // Right side artwork showcase
                 VStack(spacing: 6) {
                     Spacer(minLength: 4)
                     let preview = musicManager.currentTrack ?? musicManager.songs.first
@@ -219,7 +215,7 @@ struct IPodScreenView: View {
                     Image(systemName: "music.note.list")
                         .font(.system(size: 28))
                         .foregroundColor(.secondary)
-                    Text("目前沒有項目")
+                    Text(L10n.t(.emptyItems, language))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.secondary)
                     Spacer()
@@ -239,64 +235,54 @@ struct IPodScreenView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                             let isSelected = (index == selectedIndex)
-                            Button {
-                                onRowTap(index)
-                            } label: {
-                                HStack(spacing: 6) {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(row.title)
-                                            .font(.system(size: 14, weight: isSelected ? .bold : .medium))
-                                            .foregroundColor(isSelected ? .white : .black)
+                            HStack(spacing: 6) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(row.title)
+                                        .font(.system(size: 14, weight: isSelected ? .bold : .medium))
+                                        .foregroundColor(isSelected ? .white : .black)
+                                        .lineLimit(1)
+                                    if let sub = row.subtitle, !sub.isEmpty {
+                                        Text(sub)
+                                            .font(.system(size: 10.5))
+                                            .foregroundColor(isSelected ? .white.opacity(0.85) : Color(hex: 0x6B7280))
                                             .lineLimit(1)
-                                        if let sub = row.subtitle, !sub.isEmpty {
-                                            Text(sub)
-                                                .font(.system(size: 10.5))
-                                                .foregroundColor(isSelected ? .white.opacity(0.85) : Color(hex: 0x6B7280))
-                                                .lineLimit(1)
-                                        }
-                                    }
-                                    Spacer(minLength: 4)
-                                    if let badge = row.badge {
-                                        Text(badge)
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundColor(isSelected ? .white.opacity(0.95) : Color(hex: 0x6B7280))
-                                    }
-                                    if row.hasDisclosure {
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundColor(isSelected ? .white : Color(hex: 0x9CA3AF))
                                     }
                                 }
-                                .padding(.leading, 10)
-                                .padding(.trailing, showScrollbar ? 18 : 10)
-                                .padding(.vertical, row.subtitle == nil ? 7 : 5)
-                                .background(
-                                    Group {
-                                        if isSelected {
-                                            LinearGradient(
-                                                colors: [Color(hex: 0x4EA1FF), Color(hex: 0x1C68D8)],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            )
-                                        } else {
-                                            Color.clear
-                                        }
-                                    }
-                                )
+                                Spacer(minLength: 4)
+                                if let badge = row.badge {
+                                    Text(badge)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundColor(isSelected ? .white.opacity(0.95) : Color(hex: 0x6B7280))
+                                        .lineLimit(1)
+                                }
+                                if row.hasDisclosure {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundColor(isSelected ? .white : Color(hex: 0x9CA3AF))
+                                }
                             }
-                            .buttonStyle(.plain)
+                            .padding(.leading, 10)
+                            .padding(.trailing, showScrollbar ? 16 : 10)
+                            .padding(.vertical, row.subtitle == nil ? 7 : 5)
+                            .background(
+                                Group {
+                                    if isSelected {
+                                        LinearGradient(
+                                            colors: [Color(hex: 0x4EA1FF), Color(hex: 0x1C68D8)],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    } else {
+                                        Color.clear
+                                    }
+                                }
+                            )
                             .id(index)
                         }
                     }
                 }
                 .onChange(of: selectedIndex) { newValue in
-                    if isDraggingScrollbar {
-                        proxy.scrollTo(newValue, anchor: .center)
-                    } else {
-                        withAnimation(.easeOut(duration: 0.12)) {
-                            proxy.scrollTo(newValue, anchor: .center)
-                        }
-                    }
+                    proxy.scrollTo(newValue, anchor: .center)
                 }
             }
 
@@ -306,15 +292,8 @@ struct IPodScreenView: View {
                     currentIndex: selectedIndex,
                     visibleCount: 8,
                     theme: .classicIPod,
-                    hapticsEnabled: hapticsEnabled,
-                    clickSoundEnabled: clickSoundEnabled
-                ) { scrubbedIdx in
-                    isDraggingScrollbar = true
-                    onScrubIndex?(scrubbedIdx)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        isDraggingScrollbar = false
-                    }
-                }
+                    onScrubIndex: { _ in }
+                )
             }
         }
     }

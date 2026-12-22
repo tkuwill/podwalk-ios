@@ -20,21 +20,22 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
 | :--- | :--- |
 | **iOS Version** | **iOS 16.0 or later** (iOS 16 / 17 / 18+) |
 | **iPhone Screen Sizes** | Responsive layout for **4.7" (iPhone SE 2nd/3rd gen)**, **5.4" (mini)**, **6.1" (standard / 16e)**, and **6.7"–6.9" (Plus / Pro Max)** |
+| **In-App Languages (8)** | **繁體中文**, **English**, **日本語**, **한국어**, **Français**, **Deutsch**, **Русский**, **Español** (switch anytime inside the app) |
 | **Unsupported Legacy Devices** | Devices stuck on iOS 15 or older (e.g., iPhone 6 on iOS 12) are not supported, as PodWalk is built with modern SwiftUI (`iOS 16+`). |
 
 ### Three Retro Modes (One-Tap Top Switcher)
 
 1. **Classic Wheel**
-   - Split-screen classic LCD menu with album artwork preview and Now Playing scrub mode.
+   - Authentic non-touchscreen LCD display: 100% operated via the Click Wheel (with fast-spin velocity acceleration, vertical scrollbar indicator, split-screen artwork preview, and Now Playing scrub mode).
    - High-precision polar-coordinate touch wheel (`atan2`) with dead-zone protection, Taptic Engine tick feedback, and optional classic click sounds.
    - Three chassis finishes: **Classic Silver**, **Obsidian Black**, and **Black/Red Edition**.
 2. **Cassette Deck**
    - Realistic dual-reel animated cassette: left and right magnetic tape rolls dynamically shift size with playback progress.
-   - Backlit digital LCD readout with tactile mechanical deck buttons (`REW`, `PLAY/PAUSE`, `FF`, `STOP`, `Library`) and heavy haptic feedback.
+   - Backlit digital LCD readout with tactile mechanical deck buttons (`REW`, `PLAY/PAUSE`, `FF`, `STOP` restarting cleanly from `0:00`, `Library`) and heavy haptic feedback.
    - Three deck styles: **1979 Classic Blue/Silver**, **Gunmetal Titanium**, and **Amber Nightglow**.
 3. **Digital PW-463**
-   - Anodized metallic body (**Deep Blue**, **Obsidian Black**, **Crimson Red**) with a high-contrast glossy dark display.
-   - **3×3 Home Grid menu**, **12-band live spectrum visualizer**, flanking `BACK / HOME` and `OPTION` keys, 5-way metallic directional ring, and raised silver play/confirm button.
+   - Authentic non-touchscreen glossy dark display operated 100% by hardware controls: **3×3 Home Grid**, **12-band live spectrum visualizer**, **hierarchical Walkman OPTION menus**, **long-press `◀◀` / `▶▶` fast-forward/rewind**, and **`▲` / `▼` Album Cover Scroll with left-tilted waterfall cascade on long press**.
+   - Anodized metallic body (**Deep Blue**, **Obsidian Black**, **Crimson Red**) with progressive long-press list acceleration and vertical scrollbar indicator.
    - *Note: Because iOS does not allow third-party apps to intercept Apple Music audio streams, the on-screen EQ badge is a nostalgic visual indicator. To adjust real Apple Music EQ, go to iPhone **Settings → Apps → Music → EQ**.*
 
 ### Smooth Performance & Built-In Demo Audio
@@ -73,21 +74,22 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
 | :--- | :--- |
 | **系統版本** | **iOS 16.0 以上**（iOS 16 / 17 / 18+） |
 | **支援機型尺寸** | 全尺寸動態適配：**4.7 吋（iPhone SE 第 2 / 3 代）**、**5.4 吋（mini）**、**6.1 吋（標準版 / 16e）**、**6.7–6.9 吋（Plus / Pro Max）** |
+| **內建 8 國語言** | **繁體中文**、**English**、**日本語**、**한국어**、**Français**、**Deutsch**、**Русский**、**Español**（可於 App 內即時自由切換） |
 | **不支援之舊機型** | 停留在 iOS 15 以下的舊裝置（例如最高僅支援至 iOS 12 的 iPhone 6）因系統不支援現代 SwiftUI 框架，無法安裝運行。 |
 
 ### 三大復古模式（頂部一鍵切換）
 
 1. **Classic Wheel（轉盤機模式）**
-   - 經典分層 LCD 螢幕（主選單左右分割封面預覽、正在播放進度拉動模式）。
+   - 還原純硬體非觸控 LCD 螢幕：100% 透過底部轉盤與按鍵操作（支援快速旋轉加速、右側垂直捲軸指示器、主選單左右分割封面預覽、正在播放進度拉動模式）。
    - 高精度極座標旋轉盤（`atan2`）+ 防誤觸死區保護 + Taptic Engine 逐格震動回饋 + 可選轉盤音效。
    - 支援三款機身配色：**經典銀**、**曜石黑**、**黑紅特別版**。
 2. **Cassette Deck（卡帶機模式）**
    - 擬真雙軸轉動卡帶動畫：左右捲軸依歌曲進度自動變化磁帶捲量。
-   - 背光數位 LCD 螢幕 + 機械按鍵下壓手感與重擊震動回饋（`REW`、`PLAY/PAUSE`、`FF`、`STOP`、`選歌`）。
+   - 背光數位 LCD 螢幕 + 機械按鍵下壓手感與重擊震動回饋（`REW`、`PLAY/PAUSE`、`FF`、`STOP` 停止並從頭播放、`選歌`）。
    - 支援三款機身風格：**1979 經典藍銀**、**鈦灰金屬**、**黑金夜光**。
 3. **Digital PW-463（數位隨身聽模式）**
-   - 陽極氧化金屬機身（**PW-463 寶藍 / 曜石黑 / 魅惑紅**）與黑框高對比深色螢幕。
-   - 支援 **3×3 九宮格主選單**、**12 段動態頻譜條**、`BACK / HOME` 與 `OPTION` 雙側鍵、五向金屬圓盤與中央銀色播放鍵。
+   - 還原純硬體非觸控高對比深色螢幕，100% 透過底部按鍵操作：支援 **3×3 九宮格主選單**、**12 段動態頻譜條**、**Walkman 階層式 `OPTION` 設定選單**、**長按 `◀◀` / `▶▶` 快退快轉**，以及 **`▲` / `▼` 專輯封面瀏覽與長按左傾瀑布流**。
+   - 陽極氧化金屬機身（**PW-463 寶藍 / 曜石黑 / 魅惑紅**）搭配漸進加速清單捲動與右側垂直捲軸指示器。
    - *註：因 iOS 系統不開放第三方 App 攔截 Apple Music 串流音訊，畫面上的 EQ 徽章僅為懷舊視覺顯示；如需調整 Apple Music 實際等化器，請至 iPhone「設定 → App → 音樂 → 等化器」。*
 
 ### 防卡死與內建試聽引擎

@@ -514,20 +514,28 @@ final class AppleMusicManager: ObservableObject {
         seek(to: currentTime + delta)
     }
 
-    func cycleShuffle() {
-        shuffleOption = (shuffleOption == .off) ? .songs : .off
+    func setShuffle(_ option: ShuffleOption) {
+        shuffleOption = option
         if !isDemoMode {
-            player.shuffleMode = shuffleOption.mpMode
+            player.shuffleMode = option.mpMode
+        }
+    }
+
+    func cycleShuffle() {
+        setShuffle(shuffleOption == .off ? .songs : .off)
+    }
+
+    func setRepeat(_ option: RepeatOption) {
+        repeatOption = option
+        if !isDemoMode {
+            player.repeatMode = option.mpMode
         }
     }
 
     func cycleRepeat() {
         let all = RepeatOption.allCases
         if let idx = all.firstIndex(of: repeatOption) {
-            repeatOption = all[(idx + 1) % all.count]
-        }
-        if !isDemoMode {
-            player.repeatMode = repeatOption.mpMode
+            setRepeat(all[(idx + 1) % all.count])
         }
     }
 

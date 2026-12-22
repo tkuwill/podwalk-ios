@@ -12,20 +12,52 @@ private enum E463ScreenPage: Equatable {
     case artistTracks(PodArtist)
     case songs
 
-    var headerTitle: String {
+    func headerTitle(_ lang: AppLanguage) -> String {
         switch self {
-        case .nowPlaying: return "Now Playing"
-        case .coverScroll: return "Cover Scroll"
+        case .nowPlaying: return L10n.t(.nowPlaying, lang)
+        case .coverScroll: return L10n.t(.coverScroll, lang)
         case .homeGrid: return "HOME"
-        case .playlists: return "Playlists"
+        case .playlists: return L10n.t(.playlists, lang)
         case .playlistTracks(let p): return p.name
-        case .albums: return "Albums"
+        case .albums: return L10n.t(.albums, lang)
         case .albumTracks(let a): return a.title
-        case .artists: return "Artists"
+        case .artists: return L10n.t(.artists, lang)
         case .artistTracks(let a): return a.name
-        case .songs: return "All Songs"
+        case .songs: return L10n.t(.allSongs, lang)
         }
     }
+}
+
+private enum E463OptionPage: Equatable {
+    case root
+    case eq
+    case color
+    case shuffle
+    case repeatMode
+    case sleep
+    case language
+    case feedback
+
+    func title(_ lang: AppLanguage) -> String {
+        switch self {
+        case .root: return L10n.t(.optionTitle, lang)
+        case .eq: return L10n.t(.optionEQ, lang)
+        case .color: return L10n.t(.optionColor, lang)
+        case .shuffle: return L10n.t(.optionShuffle, lang)
+        case .repeatMode: return L10n.t(.optionRepeat, lang)
+        case .sleep: return L10n.t(.optionSleep, lang)
+        case .language: return L10n.t(.optionLanguage, lang)
+        case .feedback: return L10n.t(.optionFeedback, lang)
+        }
+    }
+}
+
+private struct E463OptionRow: Identifiable {
+    let id: String
+    let title: String
+    let value: String?
+    let hasSubmenu: Bool
+    let isChecked: Bool
 }
 
 private struct E463GridTile: Identifiable {
@@ -35,7 +67,7 @@ private struct E463GridTile: Identifiable {
     let tint: Color
 }
 
-/// Sony Walkman NWZ-E463 Digital Music Player Interface
+/// Digital Walkman PW-463 Interface — 100% hardware-button controlled screen (non-touchscreen display)
 struct WalkmanE463View: View {
     @ObservedObject var musicManager: AppleMusicManager
     @ObservedObject var settings: AppSettings
@@ -44,7 +76,10 @@ struct WalkmanE463View: View {
     @State private var pageStack: [E463ScreenPage] = [.nowPlaying]
     @State private var gridIndex: Int = 0
     @State private var listIndex: Int = 0
-    @State private var showOptionOverlay: Bool = false
+
+    // Authentic Walkman hierarchical OPTION menu stack (100% hardware-button controlled)
+    @State private var optionStack: [E463OptionPage] = []
+    @State private var optionSelectionStack: [Int] = []
 
     // Cover Scroll / Walkman Waterfall & Progressive List Hold state
     @State private var coverScrollIndex: Int = 0
@@ -60,8 +95,22 @@ struct WalkmanE463View: View {
     @State private var fastSeekTimer: Timer? = nil
     @State private var fastSeekTickCount: Int = 0
 
+    private var lang: AppLanguage { settings.language }
+
     private var currentPage: E463ScreenPage {
         pageStack.last ?? .nowPlaying
+    }
+
+    private var isOptionOpen: Bool {
+        !optionStack.isEmpty
+    }
+
+    private var currentOptionPage: E463OptionPage? {
+        optionStack.last
+    }
+
+    private var currentOptionSelection: Int {
+        optionSelectionStack.last ?? 0
     }
 
     private var coverBrowseTracks: [PodTrack] {
@@ -71,17 +120,19 @@ struct WalkmanE463View: View {
         return musicManager.songs
     }
 
-    private let homeTiles: [E463GridTile] = [
-        E463GridTile(id: 0, title: "正在播放", icon: "play.circle.fill", tint: Color(hex: 0x38BDF8)),
-        E463GridTile(id: 1, title: "全部歌曲", icon: "music.note", tint: Color(hex: 0x60A5FA)),
-        E463GridTile(id: 2, title: "專輯", icon: "square.stack.fill", tint: Color(hex: 0x818CF8)),
-        E463GridTile(id: 3, title: "藝人", icon: "person.2.fill", tint: Color(hex: 0x34D399)),
-        E463GridTile(id: 4, title: "播放列表", icon: "music.note.list", tint: Color(hex: 0xFBBF24)),
-        E463GridTile(id: 5, title: "隨機播放", icon: "shuffle", tint: Color(hex: 0xF472B6)),
-        E463GridTile(id: 6, title: "等化器 EQ", icon: "slider.vertical.3", tint: Color(hex: 0xFB923C)),
-        E463GridTile(id: 7, title: "機身配色", icon: "paintpalette.fill", tint: Color(hex: 0xA78BFA)),
-        E463GridTile(id: 8, title: "睡眠定時", icon: "moon.zzz.fill", tint: Color(hex: 0x2DD4BF))
-    ]
+    private var homeTiles: [E463GridTile] {
+        [
+            E463GridTile(id: 0, title: L10n.t(.nowPlaying, lang), icon: "play.circle.fill", tint: Color(hex: 0x38BDF8)),
+            E463GridTile(id: 1, title: L10n.t(.allSongs, lang), icon: "music.note", tint: Color(hex: 0x60A5FA)),
+            E463GridTile(id: 2, title: L10n.t(.albums, lang), icon: "square.stack.fill", tint: Color(hex: 0x818CF8)),
+            E463GridTile(id: 3, title: L10n.t(.artists, lang), icon: "person.2.fill", tint: Color(hex: 0x34D399)),
+            E463GridTile(id: 4, title: L10n.t(.playlists, lang), icon: "music.note.list", tint: Color(hex: 0xFBBF24)),
+            E463GridTile(id: 5, title: L10n.t(.shuffleSongs, lang), icon: "shuffle", tint: Color(hex: 0xF472B6)),
+            E463GridTile(id: 6, title: L10n.t(.e463HomeEQ, lang), icon: "slider.vertical.3", tint: Color(hex: 0xFB923C)),
+            E463GridTile(id: 7, title: L10n.t(.e463HomeColor, lang), icon: "paintpalette.fill", tint: Color(hex: 0xA78BFA)),
+            E463GridTile(id: 8, title: L10n.t(.e463HomeSleep, lang), icon: "moon.zzz.fill", tint: Color(hex: 0x2DD4BF))
+        ]
+    }
 
     var body: some View {
         ZStack {
@@ -104,10 +155,11 @@ struct WalkmanE463View: View {
                         .padding(.top, isCompact ? 4 : 8)
                         .padding(.bottom, isCompact ? 6 : 10)
 
-                    // Glossy Black-Bezel NWZ-E463 Screen
+                    // Glossy Black-Bezel PW-463 Screen (Strictly non-touch hardware display)
                     e463Screen(isCompact: isCompact)
                         .frame(height: screenH)
                         .padding(.horizontal, horizontalPad)
+                        .allowsHitTesting(false)
 
                     // Metallic "P." Retro Emblem below screen
                     HStack(spacing: 6) {
@@ -125,18 +177,14 @@ struct WalkmanE463View: View {
 
                     Spacer(minLength: 2)
 
-                    // Signature NWZ-E463 Lower Deck (BACK/OPTION + 5-way metallic pad)
+                    // Signature Lower Deck (BACK/OPTION + 5-way metallic pad)
                     WalkmanE463PadView(
                         color: settings.e463Color,
                         haptics: settings.hapticsEnabled,
                         sound: settings.clickSoundEnabled,
                         padDiameter: padSize,
                         onBackHome: handleBackOrHome,
-                        onOption: {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                showOptionOverlay.toggle()
-                            }
-                        },
+                        onOption: handleOptionToggle,
                         onUp: handleUp,
                         onDown: handleDown,
                         onLeft: handleLeft,
@@ -196,8 +244,9 @@ struct WalkmanE463View: View {
                     Circle()
                         .fill(musicManager.isDemoMode ? Color.orange : Color.green)
                         .frame(width: 7, height: 7)
-                    Text(musicManager.isDemoMode ? "音樂庫" : "Music")
+                    Text(musicManager.isDemoMode ? L10n.t(.libraryPillDemo, lang) : L10n.t(.libraryPillMusic, lang))
                         .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
                 }
                 .foregroundColor(.white.opacity(0.95))
                 .padding(.horizontal, 10)
@@ -208,11 +257,10 @@ struct WalkmanE463View: View {
         }
     }
 
-    // MARK: - NWZ-E463 Glossy Screen Container
+    // MARK: - PW-463 Glossy Screen Container (Non-Touch)
 
     private func e463Screen(isCompact: Bool) -> some View {
         ZStack {
-            // Deep Sony XMB-inspired glossy backdrop
             LinearGradient(
                 colors: screenBackdropColors,
                 startPoint: .topLeading,
@@ -235,8 +283,8 @@ struct WalkmanE463View: View {
                         listScreen
                     }
 
-                    if showOptionOverlay {
-                        optionOverlay
+                    if let optPage = currentOptionPage {
+                        optionMenuView(page: optPage, isCompact: isCompact)
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
@@ -261,7 +309,7 @@ struct WalkmanE463View: View {
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundColor(highlightAccent)
 
-            Text(currentPage.headerTitle)
+            Text(currentOptionPage?.title(lang) ?? currentPage.headerTitle(lang))
                 .font(.system(size: 11.5, weight: .bold))
                 .foregroundColor(.white)
                 .lineLimit(1)
@@ -306,11 +354,10 @@ struct WalkmanE463View: View {
         .background(Color.black.opacity(0.45))
     }
 
-    // MARK: - 1. Now Playing Screen (NWZ-E463 Signature)
+    // MARK: - 1. Now Playing Screen
 
     private func nowPlayingScreen(isCompact: Bool) -> some View {
         VStack(spacing: isCompact ? 5 : 8) {
-            // Track number + Audio badges
             HStack {
                 if musicManager.currentQueueCount > 0 {
                     Text("\(musicManager.currentQueueIndex + 1) / \(musicManager.currentQueueCount)")
@@ -326,7 +373,6 @@ struct WalkmanE463View: View {
             .padding(.horizontal, 12)
             .padding(.top, isCompact ? 5 : 8)
 
-            // Artwork + Title/Artist/Album
             HStack(spacing: isCompact ? 10 : 12) {
                 ArtworkView(track: musicManager.currentTrack, size: isCompact ? 84 : 104, cornerRadius: 5)
                     .overlay(
@@ -336,12 +382,12 @@ struct WalkmanE463View: View {
                     .shadow(color: .black.opacity(0.45), radius: 6, x: 0, y: 3)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(musicManager.currentTrack?.title ?? "未在播放")
+                    Text(musicManager.currentTrack?.title ?? L10n.t(.notPlaying, lang))
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(2)
 
-                    Text(musicManager.currentTrack?.artist ?? "按 BACK 開啟九宮格選單")
+                    Text(musicManager.currentTrack?.artist ?? L10n.t(.e463ArtistDefaultHint, lang))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(highlightAccent)
                         .lineLimit(1)
@@ -353,7 +399,6 @@ struct WalkmanE463View: View {
 
                     Spacer(minLength: 2)
 
-                    // Live retro 12-band spectrum visualizer
                     E463SpectrumView(isPlaying: musicManager.isPlaying, accent: highlightAccent)
                         .frame(height: 22)
                 }
@@ -363,7 +408,6 @@ struct WalkmanE463View: View {
 
             Spacer(minLength: 4)
 
-            // Thin glowing E463 progress bar + times
             VStack(spacing: 4) {
                 GeometryReader { barGeo in
                     let ratio = musicManager.duration > 0
@@ -393,17 +437,19 @@ struct WalkmanE463View: View {
                         .foregroundColor(.white)
                     Spacer()
                     if fastSeekDirection < 0 {
-                        Text("◀◀ 快退中")
+                        Text(L10n.t(.e463FastRew, lang))
                             .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                             .foregroundColor(highlightAccent)
                     } else if fastSeekDirection > 0 {
-                        Text("快轉中 ▶▶")
+                        Text(L10n.t(.e463FastFF, lang))
                             .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                             .foregroundColor(highlightAccent)
                     } else {
-                        Text("▲▼ 瀏覽封面 · 長按 ◀▶ 快轉")
+                        Text(L10n.t(.e463HintNowPlaying, lang))
                             .font(.system(size: 9, weight: .medium))
                             .foregroundColor(.white.opacity(0.55))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     Spacer()
                     Text(musicManager.duration.formattedMMSS)
@@ -448,13 +494,12 @@ struct WalkmanE463View: View {
                     Image(systemName: "square.stack.fill")
                         .font(.system(size: 24))
                         .foregroundColor(.white.opacity(0.5))
-                    Text("目前沒有可瀏覽的專輯曲目")
+                    Text(L10n.t(.emptyCoverTracks, lang))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundColor(.white.opacity(0.7))
                 }
             } else {
                 HStack(spacing: isCompact ? 8 : 10) {
-                    // Left: Vertical Album Cover Stack (flat on tap, left-tilted waterfall on long press)
                     ZStack {
                         ForEach(visibleIndices, id: \.self) { idx in
                             let offset = idx - safeIdx
@@ -518,16 +563,6 @@ struct WalkmanE463View: View {
                                 .offset(x: xOffset, y: yOffset)
                                 .opacity(opacity)
                                 .zIndex(100.0 - Double(absOffset))
-                                .onTapGesture {
-                                    if isCenter {
-                                        playSelectedCoverAndExit()
-                                    } else {
-                                        withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
-                                            coverScrollIndex = idx
-                                        }
-                                        HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                                    }
-                                }
                         }
                     }
                     .frame(width: artSize + 24)
@@ -536,7 +571,6 @@ struct WalkmanE463View: View {
                     .animation(.interactiveSpring(response: 0.22, dampingFraction: 0.84), value: coverScrollIndex)
                     .animation(.spring(response: 0.34, dampingFraction: 0.80), value: isWaterfallScrolling)
 
-                    // Right: Highlighted Track & Album Metadata
                     VStack(alignment: .leading, spacing: isCompact ? 4 : 6) {
                         HStack(spacing: 6) {
                             Text("\(safeIdx + 1) / \(count)")
@@ -556,7 +590,7 @@ struct WalkmanE463View: View {
 
                         Spacer(minLength: 2)
 
-                        Text(selectedTrack?.title ?? "未知歌曲")
+                        Text(selectedTrack?.title ?? L10n.t(.unknownSong, lang))
                             .font(.system(size: isCompact ? 14 : 15.5, weight: .bold))
                             .foregroundColor(.white)
                             .lineLimit(2)
@@ -574,17 +608,19 @@ struct WalkmanE463View: View {
                         Spacer(minLength: 2)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("按中間 ▶ 立即播放")
+                            Text(L10n.t(.e463CoverPressPlay, lang))
                                 .font(.system(size: 9.5, weight: .bold))
                                 .foregroundColor(.white.opacity(0.85))
-                            Text("單按 ▲▼ 直向 · 長按瀑布")
+                            Text(L10n.t(.e463CoverHint, lang))
                                 .font(.system(size: 8.5, weight: .medium))
                                 .foregroundColor(.white.opacity(0.5))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, isCompact ? 8 : 12)
-                    .padding(.trailing, count > 5 ? 20 : 10)
+                    .padding(.trailing, count > 5 ? 18 : 10)
                 }
                 .padding(.leading, 8)
                 .overlay(alignment: .trailing) {
@@ -594,18 +630,15 @@ struct WalkmanE463View: View {
                             currentIndex: safeIdx,
                             visibleCount: 5,
                             theme: .walkmanDark(accent: highlightAccent),
-                            hapticsEnabled: settings.hapticsEnabled,
-                            clickSoundEnabled: settings.clickSoundEnabled
-                        ) { scrubbedIdx in
-                            coverScrollIndex = scrubbedIdx
-                        }
+                            onScrubIndex: { _ in }
+                        )
                     }
                 }
             }
         }
     }
 
-    // MARK: - 2. Iconic 3x3 NWZ-E463 Home Grid
+    // MARK: - 2. Iconic 3x3 Home Grid
 
     private func homeGridScreen(isCompact: Bool) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: isCompact ? 6 : 8), count: 3)
@@ -613,32 +646,27 @@ struct WalkmanE463View: View {
             LazyVGrid(columns: columns, spacing: isCompact ? 6 : 8) {
                 ForEach(homeTiles) { tile in
                     let isSelected = (tile.id == gridIndex)
-                    Button {
-                        gridIndex = tile.id
-                        HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                        activateHomeTile(tile.id)
-                    } label: {
-                        VStack(spacing: isCompact ? 3 : 4) {
-                            Image(systemName: tile.icon)
-                                .font(.system(size: isCompact ? 17 : 20, weight: .semibold))
-                                .foregroundColor(isSelected ? .white : tile.tint)
-                            Text(tile.title)
-                                .font(.system(size: isCompact ? 9.5 : 10.5, weight: isSelected ? .bold : .medium))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, isCompact ? 6 : 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(isSelected ? highlightAccent.opacity(0.38) : Color.white.opacity(0.07))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(isSelected ? highlightAccent : Color.white.opacity(0.08), lineWidth: isSelected ? 1.8 : 0.8)
-                        )
+                    VStack(spacing: isCompact ? 3 : 4) {
+                        Image(systemName: tile.icon)
+                            .font(.system(size: isCompact ? 17 : 20, weight: .semibold))
+                            .foregroundColor(isSelected ? .white : tile.tint)
+                        Text(tile.title)
+                            .font(.system(size: isCompact ? 9.5 : 10.5, weight: isSelected ? .bold : .medium))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
-                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, isCompact ? 6 : 10)
+                    .padding(.horizontal, 2)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isSelected ? highlightAccent.opacity(0.38) : Color.white.opacity(0.07))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(isSelected ? highlightAccent : Color.white.opacity(0.08), lineWidth: isSelected ? 1.8 : 0.8)
+                    )
                 }
             }
             .padding(.horizontal, 12)
@@ -649,16 +677,19 @@ struct WalkmanE463View: View {
             Text(homeFooterHint)
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundColor(.white.opacity(0.65))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 10)
                 .padding(.bottom, 6)
         }
     }
 
     private var homeFooterHint: String {
         switch gridIndex {
-        case 6: return "目前 EQ：\(settings.e463EQ.rawValue)（按中間鍵切換）"
-        case 7: return "目前配色：\(settings.e463Color.rawValue)（按中間鍵切換）"
-        case 8: return "睡眠定時：\(musicManager.sleepTimerMinutes.map { "\($0) 分鐘" } ?? "關閉")"
-        default: return "使用五向圓盤瀏覽 · 中間鍵確認"
+        case 6: return "\(L10n.t(.e463HomeFooterEQ, lang)): \(settings.e463EQ.rawValue)"
+        case 7: return "\(L10n.t(.e463HomeFooterColor, lang)): \(settings.e463Color.localizedName(lang))"
+        case 8: return "\(L10n.t(.e463HomeFooterSleep, lang)): \(musicManager.sleepTimerMinutes.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang))"
+        default: return L10n.t(.e463HomeFooterDefault, lang)
         }
     }
 
@@ -673,7 +704,7 @@ struct WalkmanE463View: View {
     private var currentListItems: [E463ListItem] {
         switch currentPage {
         case .playlists:
-            return musicManager.playlists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: "\($0.tracks.count) 首") }
+            return musicManager.playlists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: L10n.tracksCount($0.tracks.count, lang)) }
         case .playlistTracks(let p):
             return p.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.artist) }
         case .albums:
@@ -681,7 +712,7 @@ struct WalkmanE463View: View {
         case .albumTracks(let a):
             return a.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.duration.formattedMMSS) }
         case .artists:
-            return musicManager.artists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: "\($0.tracks.count) 首") }
+            return musicManager.artists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: L10n.tracksCount($0.tracks.count, lang)) }
         case .artistTracks(let a):
             return a.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.album) }
         case .songs:
@@ -701,7 +732,7 @@ struct WalkmanE463View: View {
                     Image(systemName: "music.note.list")
                         .font(.system(size: 24))
                         .foregroundColor(.white.opacity(0.5))
-                    Text("目前沒有曲目")
+                    Text(L10n.t(.emptyTracks, lang))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white.opacity(0.7))
                 }
@@ -712,46 +743,38 @@ struct WalkmanE463View: View {
                             LazyVStack(spacing: 2) {
                                 ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
                                     let isSelected = (idx == safeIdx)
-                                    Button {
-                                        isListFastScrolling = false
-                                        listIndex = idx
-                                        HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                                        activateListItem(at: idx)
-                                    } label: {
-                                        HStack {
-                                            VStack(alignment: .leading, spacing: 1) {
-                                                Text(item.title)
-                                                    .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                                                    .foregroundColor(.white)
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(item.title)
+                                                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                                                .foregroundColor(.white)
+                                                .lineLimit(1)
+                                            if let sub = item.subtitle, !sub.isEmpty {
+                                                Text(sub)
+                                                    .font(.system(size: 10))
+                                                    .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
                                                     .lineLimit(1)
-                                                if let sub = item.subtitle, !sub.isEmpty {
-                                                    Text(sub)
-                                                        .font(.system(size: 10))
-                                                        .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
-                                                        .lineLimit(1)
-                                                }
-                                            }
-                                            Spacer()
-                                            if isSelected {
-                                                Image(systemName: "play.fill")
-                                                    .font(.system(size: 9))
-                                                    .foregroundColor(.white)
                                             }
                                         }
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
-                                        )
+                                        Spacer()
+                                        if isSelected {
+                                            Image(systemName: "play.fill")
+                                                .font(.system(size: 9))
+                                                .foregroundColor(.white)
+                                        }
                                     }
-                                    .buttonStyle(.plain)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
+                                    )
                                     .id(idx)
                                 }
                             }
                             .padding(.vertical, 4)
                             .padding(.leading, 6)
-                            .padding(.trailing, items.count > 5 ? 18 : 6)
+                            .padding(.trailing, items.count > 5 ? 16 : 6)
                         }
                         .onChange(of: listIndex) { newValue in
                             if isListFastScrolling {
@@ -770,80 +793,321 @@ struct WalkmanE463View: View {
                             currentIndex: safeIdx,
                             visibleCount: 6,
                             theme: .walkmanDark(accent: highlightAccent),
-                            hapticsEnabled: settings.hapticsEnabled,
-                            clickSoundEnabled: settings.clickSoundEnabled
-                        ) { scrubbedIdx in
-                            isListFastScrolling = true
-                            listIndex = scrubbedIdx
-                        }
+                            onScrubIndex: { _ in }
+                        )
                     }
                 }
             }
         }
     }
 
-    // MARK: - Option Quick Overlay
+    // MARK: - 4. Authentic Walkman Hierarchical OPTION Menu (100% Hardware-Controlled)
 
-    private var optionOverlay: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Text("OPTION 快速設定")
-                    .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
-                    .foregroundColor(highlightAccent)
-                Spacer()
-                Button("關閉") {
-                    withAnimation { showOptionOverlay = false }
-                }
-                .font(.system(size: 11, weight: .bold))
-                .foregroundColor(.white)
+    private func optionRows(for page: E463OptionPage) -> [E463OptionRow] {
+        switch page {
+        case .root:
+            let sleepText = musicManager.sleepTimerMinutes.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang)
+            return [
+                E463OptionRow(id: "opt_eq", title: L10n.t(.optionEQ, lang), value: settings.e463EQ.rawValue, hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_color", title: L10n.t(.optionColor, lang), value: settings.e463Color.localizedName(lang), hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_shuffle", title: L10n.t(.optionShuffle, lang), value: musicManager.shuffleOption.localizedName(lang), hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_repeat", title: L10n.t(.optionRepeat, lang), value: musicManager.repeatOption.localizedName(lang), hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_sleep", title: L10n.t(.optionSleep, lang), value: sleepText, hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_lang", title: L10n.t(.optionLanguage, lang), value: lang.nativeName, hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_feedback", title: L10n.t(.optionFeedback, lang), value: nil, hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_sync", title: L10n.t(.optionSyncMusic, lang), value: nil, hasSubmenu: false, isChecked: false)
+            ]
+
+        case .eq:
+            return WalkmanEQPreset.allCases.map { preset in
+                E463OptionRow(id: "eq_\(preset.rawValue)", title: preset.rawValue, value: nil, hasSubmenu: false, isChecked: settings.e463EQ == preset)
             }
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                optionActionButton("EQ：\(settings.e463EQ.rawValue)") { settings.cycleE463EQ() }
-                optionActionButton("配色：\(settings.e463Color.rawValue)") { settings.cycleE463Color() }
-                optionActionButton("隨機：\(musicManager.shuffleOption.rawValue)") { musicManager.cycleShuffle() }
-                optionActionButton("循環：\(musicManager.repeatOption.rawValue)") { musicManager.cycleRepeat() }
-                optionActionButton("睡眠：\(musicManager.sleepTimerMinutes.map { "\($0)m" } ?? "關")") { musicManager.cycleSleepTimer() }
-                optionActionButton("同步 Apple Music") {
-                    showOptionOverlay = false
-                    onOpenPermissions()
-                }
+        case .color:
+            return WalkmanE463Color.allCases.map { color in
+                E463OptionRow(id: "clr_\(color.rawValue)", title: color.localizedName(lang), value: nil, hasSubmenu: false, isChecked: settings.e463Color == color)
             }
+
+        case .shuffle:
+            return ShuffleOption.allCases.map { opt in
+                E463OptionRow(id: "shuf_\(opt.rawValue)", title: opt.localizedName(lang), value: nil, hasSubmenu: false, isChecked: musicManager.shuffleOption == opt)
+            }
+
+        case .repeatMode:
+            return RepeatOption.allCases.map { opt in
+                E463OptionRow(id: "rep_\(opt.rawValue)", title: opt.localizedName(lang), value: nil, hasSubmenu: false, isChecked: musicManager.repeatOption == opt)
+            }
+
+        case .sleep:
+            let presets: [Int?] = [nil, 15, 30, 45, 60]
+            return presets.map { mins in
+                let label = mins.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang)
+                return E463OptionRow(id: "slp_\(mins ?? 0)", title: label, value: nil, hasSubmenu: false, isChecked: musicManager.sleepTimerMinutes == mins)
+            }
+
+        case .language:
+            return AppLanguage.allCases.map { l in
+                E463OptionRow(id: "lang_\(l.rawValue)", title: l.nativeName, value: l.shortCode, hasSubmenu: false, isChecked: settings.language == l)
+            }
+
+        case .feedback:
+            return [
+                E463OptionRow(id: "fb_haptics", title: L10n.t(.feedbackHaptics, lang), value: settings.hapticsEnabled ? L10n.t(.on, lang) : L10n.t(.off, lang), hasSubmenu: false, isChecked: settings.hapticsEnabled),
+                E463OptionRow(id: "fb_sound", title: L10n.t(.feedbackClickSound, lang), value: settings.clickSoundEnabled ? L10n.t(.on, lang) : L10n.t(.off, lang), hasSubmenu: false, isChecked: settings.clickSoundEnabled)
+            ]
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(0.86))
     }
 
-    private func optionActionButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button {
-            HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-            action()
-        } label: {
-            Text(title)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundColor(.white)
+    private func optionMenuView(page: E463OptionPage, isCompact: Bool) -> some View {
+        let rows = optionRows(for: page)
+        let safeIdx = rows.isEmpty ? 0 : max(0, min(currentOptionSelection, rows.count - 1))
+
+        return VStack(spacing: 0) {
+            // Walkman-style Option Subheader
+            HStack(spacing: 6) {
+                if optionStack.count > 1 {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundColor(highlightAccent)
+                }
+                Text(page.title(lang))
+                    .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
+                    .foregroundColor(highlightAccent)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(safeIdx + 1)/\(rows.count)")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.6))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, isCompact ? 6 : 8)
+            .background(Color.white.opacity(0.06))
+
+            Divider().background(Color.white.opacity(0.14))
+
+            ZStack(alignment: .trailing) {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(spacing: 2) {
+                            ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
+                                let isSelected = (idx == safeIdx)
+                                HStack(spacing: 8) {
+                                    if row.isChecked {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 12, weight: .bold))
+                                            .foregroundColor(isSelected ? .white : highlightAccent)
+                                    }
+
+                                    Text(row.title)
+                                        .font(.system(size: isCompact ? 12 : 13, weight: isSelected ? .bold : .medium))
+                                        .foregroundColor(.white)
+                                        .lineLimit(1)
+
+                                    Spacer(minLength: 4)
+
+                                    if let value = row.value {
+                                        Text(value)
+                                            .font(.system(size: 10.5, weight: .semibold))
+                                            .foregroundColor(isSelected ? .white.opacity(0.95) : .white.opacity(0.6))
+                                            .lineLimit(1)
+                                    }
+
+                                    if row.hasSubmenu {
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(isSelected ? .white : .white.opacity(0.45))
+                                    }
+                                }
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, isCompact ? 6 : 7.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(isSelected ? highlightAccent.opacity(0.48) : Color.clear)
+                                )
+                                .id(idx)
+                            }
+                        }
+                        .padding(.vertical, 5)
+                        .padding(.leading, 8)
+                        .padding(.trailing, rows.count > 5 ? 18 : 8)
+                    }
+                    .onChange(of: currentOptionSelection) { newValue in
+                        withAnimation(.easeOut(duration: 0.12)) {
+                            proxy.scrollTo(newValue, anchor: .center)
+                        }
+                    }
+                }
+
+                if rows.count > 5 {
+                    RetroVerticalScrollbar(
+                        totalCount: rows.count,
+                        currentIndex: safeIdx,
+                        visibleCount: 6,
+                        theme: .walkmanDark(accent: highlightAccent),
+                        onScrubIndex: { _ in }
+                    )
+                }
+            }
+            .frame(maxHeight: .infinity)
+
+            // Bottom hardware key hint
+            Text(L10n.t(.optionNavHint, lang))
+                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .foregroundColor(.white.opacity(0.58))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .padding(.horizontal, 6)
-                .background(Color.white.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-                )
+                .background(Color.black.opacity(0.4))
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(hex: 0x070A12).opacity(0.95))
+    }
+
+    // MARK: - Option Stack Helpers
+
+    private func handleOptionToggle() {
+        stopAllHoldTimers()
+        withAnimation(.easeInOut(duration: 0.18)) {
+            if isOptionOpen {
+                optionStack = []
+                optionSelectionStack = []
+            } else {
+                optionStack = [.root]
+                optionSelectionStack = [0]
+            }
+        }
+    }
+
+    private func openOptionSubmenuDirectly(_ page: E463OptionPage) {
+        stopAllHoldTimers()
+        withAnimation(.easeInOut(duration: 0.18)) {
+            optionStack = [page]
+            optionSelectionStack = [initialSelectionIndex(for: page)]
+        }
+    }
+
+    private func pushOptionSubmenu(_ page: E463OptionPage) {
+        withAnimation(.easeInOut(duration: 0.16)) {
+            optionStack.append(page)
+            optionSelectionStack.append(initialSelectionIndex(for: page))
+        }
+    }
+
+    private func popOptionMenu() {
+        withAnimation(.easeInOut(duration: 0.16)) {
+            if optionStack.count > 1 {
+                optionStack.removeLast()
+                if optionSelectionStack.count > 1 {
+                    optionSelectionStack.removeLast()
+                }
+            } else {
+                optionStack = []
+                optionSelectionStack = []
+            }
+        }
+    }
+
+    private func setCurrentOptionSelection(_ idx: Int) {
+        if optionSelectionStack.isEmpty {
+            optionSelectionStack = [idx]
+        } else {
+            optionSelectionStack[optionSelectionStack.count - 1] = idx
+        }
+    }
+
+    private func moveOptionSelection(by delta: Int) {
+        guard let page = currentOptionPage else { return }
+        let count = optionRows(for: page).count
+        guard count > 0 else { return }
+        let next = (currentOptionSelection + delta + count) % count
+        setCurrentOptionSelection(next)
+    }
+
+    private func initialSelectionIndex(for page: E463OptionPage) -> Int {
+        switch page {
+        case .root: return 0
+        case .eq: return WalkmanEQPreset.allCases.firstIndex(of: settings.e463EQ) ?? 0
+        case .color: return WalkmanE463Color.allCases.firstIndex(of: settings.e463Color) ?? 0
+        case .shuffle: return ShuffleOption.allCases.firstIndex(of: musicManager.shuffleOption) ?? 0
+        case .repeatMode: return RepeatOption.allCases.firstIndex(of: musicManager.repeatOption) ?? 0
+        case .sleep:
+            let presets: [Int?] = [nil, 15, 30, 45, 60]
+            return presets.firstIndex(of: musicManager.sleepTimerMinutes) ?? 0
+        case .language: return AppLanguage.allCases.firstIndex(of: settings.language) ?? 0
+        case .feedback: return 0
+        }
+    }
+
+    private func activateCurrentOptionItem() {
+        guard let page = currentOptionPage else { return }
+        let rows = optionRows(for: page)
+        guard !rows.isEmpty else { return }
+        let idx = max(0, min(currentOptionSelection, rows.count - 1))
+
+        switch page {
+        case .root:
+            switch idx {
+            case 0: pushOptionSubmenu(.eq)
+            case 1: pushOptionSubmenu(.color)
+            case 2: pushOptionSubmenu(.shuffle)
+            case 3: pushOptionSubmenu(.repeatMode)
+            case 4: pushOptionSubmenu(.sleep)
+            case 5: pushOptionSubmenu(.language)
+            case 6: pushOptionSubmenu(.feedback)
+            case 7:
+                optionStack = []
+                optionSelectionStack = []
+                onOpenPermissions()
+            default: break
+            }
+
+        case .eq:
+            let all = WalkmanEQPreset.allCases
+            if idx < all.count { settings.e463EQ = all[idx] }
+            popOptionMenu()
+
+        case .color:
+            let all = WalkmanE463Color.allCases
+            if idx < all.count { settings.e463Color = all[idx] }
+            popOptionMenu()
+
+        case .shuffle:
+            let all = ShuffleOption.allCases
+            if idx < all.count { musicManager.setShuffle(all[idx]) }
+            popOptionMenu()
+
+        case .repeatMode:
+            let all = RepeatOption.allCases
+            if idx < all.count { musicManager.setRepeat(all[idx]) }
+            popOptionMenu()
+
+        case .sleep:
+            let presets: [Int?] = [nil, 15, 30, 45, 60]
+            if idx < presets.count { musicManager.setSleepTimer(minutes: presets[idx]) }
+            popOptionMenu()
+
+        case .language:
+            let all = AppLanguage.allCases
+            if idx < all.count { settings.language = all[idx] }
+            popOptionMenu()
+
+        case .feedback:
+            if idx == 0 {
+                settings.hapticsEnabled.toggle()
+            } else if idx == 1 {
+                settings.clickSoundEnabled.toggle()
+            }
+        }
     }
 
     // MARK: - 5-Way Hardware Navigation Logic
 
     private func handleBackOrHome() {
         stopAllHoldTimers()
-        if showOptionOverlay {
-            withAnimation { showOptionOverlay = false }
+        if isOptionOpen {
+            popOptionMenu()
             return
         }
         if currentPage == .coverScroll {
@@ -869,6 +1133,10 @@ struct WalkmanE463View: View {
     }
 
     private func handleUp() {
+        if isOptionOpen {
+            moveOptionSelection(by: -1)
+            return
+        }
         switch currentPage {
         case .nowPlaying:
             enterCoverScroll(initialStep: -1)
@@ -885,6 +1153,10 @@ struct WalkmanE463View: View {
     }
 
     private func handleDown() {
+        if isOptionOpen {
+            moveOptionSelection(by: 1)
+            return
+        }
         switch currentPage {
         case .nowPlaying:
             enterCoverScroll(initialStep: 1)
@@ -901,6 +1173,10 @@ struct WalkmanE463View: View {
     }
 
     private func handleLeft() {
+        if isOptionOpen {
+            popOptionMenu()
+            return
+        }
         switch currentPage {
         case .nowPlaying:
             musicManager.previousTrack()
@@ -914,6 +1190,10 @@ struct WalkmanE463View: View {
     }
 
     private func handleRight() {
+        if isOptionOpen {
+            activateCurrentOptionItem()
+            return
+        }
         switch currentPage {
         case .nowPlaying:
             musicManager.nextTrack()
@@ -928,8 +1208,8 @@ struct WalkmanE463View: View {
 
     private func handleCenter() {
         stopAllHoldTimers()
-        if showOptionOverlay {
-            withAnimation { showOptionOverlay = false }
+        if isOptionOpen {
+            activateCurrentOptionItem()
             return
         }
         switch currentPage {
@@ -1011,6 +1291,18 @@ struct WalkmanE463View: View {
         stopVerticalHold()
         verticalHoldStartDate = Date()
 
+        if isOptionOpen {
+            moveOptionSelection(by: direction)
+            waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.14, repeats: true) { _ in
+                Task { @MainActor in
+                    guard isOptionOpen else { return }
+                    moveOptionSelection(by: direction)
+                    HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                }
+            }
+            return
+        }
+
         switch currentPage {
         case .nowPlaying:
             guard !coverBrowseTracks.isEmpty else { return }
@@ -1029,7 +1321,6 @@ struct WalkmanE463View: View {
             break
 
         default:
-            // Progressive acceleration list scroll on long press (starts gentle, ramps smoothly)
             let total = currentListItems.count
             guard total > 0 else { return }
             isListFastScrolling = true
@@ -1110,7 +1401,7 @@ struct WalkmanE463View: View {
     }
 
     private func startHorizontalHold(direction: Int) {
-        guard currentPage == .nowPlaying else { return }
+        guard !isOptionOpen, currentPage == .nowPlaying else { return }
         stopHorizontalHold()
         fastSeekDirection = direction
         fastSeekTickCount = 0
@@ -1155,14 +1446,14 @@ struct WalkmanE463View: View {
         case 4: pageStack = [.homeGrid, .playlists]
         case 5:
             if !musicManager.songs.isEmpty {
-                musicManager.shuffleOption = .songs
+                musicManager.setShuffle(.songs)
                 let rand = Int.random(in: 0..<musicManager.songs.count)
                 musicManager.play(tracks: musicManager.songs, startingAt: rand)
                 pageStack = [.nowPlaying]
             }
-        case 6: settings.cycleE463EQ()
-        case 7: settings.cycleE463Color()
-        case 8: musicManager.cycleSleepTimer()
+        case 6: openOptionSubmenuDirectly(.eq)
+        case 7: openOptionSubmenuDirectly(.color)
+        case 8: openOptionSubmenuDirectly(.sleep)
         default: break
         }
     }
@@ -1203,7 +1494,7 @@ struct WalkmanE463View: View {
         }
     }
 
-    // MARK: - Anodized NWZ-E463 Palettes
+    // MARK: - Anodized PW-463 Palettes
 
     private var chassisBackground: some View {
         Group {
@@ -1247,7 +1538,7 @@ struct WalkmanE463View: View {
     }
 }
 
-/// Retro 12-band spectrum visualizer for the NWZ-E463 Now Playing display
+/// Retro 12-band spectrum visualizer for the PW-463 Now Playing display
 private struct E463SpectrumView: View {
     let isPlaying: Bool
     let accent: Color

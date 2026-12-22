@@ -9,6 +9,8 @@ struct IPodView: View {
     @State private var selectionStack: [Int] = [0]
     @State private var isScrubbing: Bool = false
 
+    private var lang: AppLanguage { settings.language }
+
     private var currentPage: IPodMenuPage {
         pageStack.last ?? .root
     }
@@ -38,26 +40,18 @@ struct IPodView: View {
                         .padding(.top, isCompact ? 4 : 8)
                         .padding(.bottom, isCompact ? 8 : 12)
 
-                    // Classic iPod LCD Screen
+                    // Classic iPod LCD Screen (Strictly non-touch hardware display)
                     IPodScreenView(
                         musicManager: musicManager,
+                        language: lang,
                         page: currentPage,
                         rows: currentRows,
                         selectedIndex: clampedSelection,
-                        isScrubbing: isScrubbing,
-                        hapticsEnabled: settings.hapticsEnabled,
-                        clickSoundEnabled: settings.clickSoundEnabled,
-                        onRowTap: { idx in
-                            setCurrentSelection(idx)
-                            HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                            handleCenterAction()
-                        },
-                        onScrubIndex: { idx in
-                            setCurrentSelection(idx)
-                        }
+                        isScrubbing: isScrubbing
                     )
                     .frame(height: screenH)
                     .padding(.horizontal, horizontalPad)
+                    .allowsHitTesting(false)
 
                     Spacer(minLength: isCompact ? 8 : 14)
 
@@ -98,8 +92,9 @@ struct IPodView: View {
                     Circle()
                         .fill(musicManager.isDemoMode ? Color.orange : Color.green)
                         .frame(width: 7, height: 7)
-                    Text(musicManager.isDemoMode ? "音樂庫" : "Music")
+                    Text(musicManager.isDemoMode ? L10n.t(.libraryPillDemo, lang) : L10n.t(.libraryPillMusic, lang))
                         .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
                 }
                 .foregroundColor(utilityTextColor)
                 .padding(.horizontal, 10)
@@ -116,19 +111,19 @@ struct IPodView: View {
         switch currentPage {
         case .root:
             return [
-                IPodMenuRow(id: "music", title: "音樂"),
-                IPodMenuRow(id: "playlists", title: "播放列表", badge: "\(musicManager.playlists.count)"),
-                IPodMenuRow(id: "shuffle", title: "隨機播放歌曲", hasDisclosure: false),
-                IPodMenuRow(id: "walkman", title: "切換播放器模式", hasDisclosure: false),
-                IPodMenuRow(id: "settings", title: "設定"),
-                IPodMenuRow(id: "nowPlaying", title: "正在播放")
+                IPodMenuRow(id: "music", title: L10n.t(.music, lang)),
+                IPodMenuRow(id: "playlists", title: L10n.t(.playlists, lang), badge: "\(musicManager.playlists.count)"),
+                IPodMenuRow(id: "shuffle", title: L10n.t(.shuffleSongs, lang), hasDisclosure: false),
+                IPodMenuRow(id: "walkman", title: L10n.t(.switchPlayerMode, lang), hasDisclosure: false),
+                IPodMenuRow(id: "settings", title: L10n.t(.settings, lang)),
+                IPodMenuRow(id: "nowPlaying", title: L10n.t(.nowPlaying, lang))
             ]
         case .music:
             return [
-                IPodMenuRow(id: "m_playlists", title: "播放列表", badge: "\(musicManager.playlists.count)"),
-                IPodMenuRow(id: "m_artists", title: "藝人", badge: "\(musicManager.artists.count)"),
-                IPodMenuRow(id: "m_albums", title: "專輯", badge: "\(musicManager.albums.count)"),
-                IPodMenuRow(id: "m_songs", title: "歌曲", badge: "\(musicManager.songs.count)")
+                IPodMenuRow(id: "m_playlists", title: L10n.t(.playlists, lang), badge: "\(musicManager.playlists.count)"),
+                IPodMenuRow(id: "m_artists", title: L10n.t(.artists, lang), badge: "\(musicManager.artists.count)"),
+                IPodMenuRow(id: "m_albums", title: L10n.t(.albums, lang), badge: "\(musicManager.albums.count)"),
+                IPodMenuRow(id: "m_songs", title: L10n.t(.songs, lang), badge: "\(musicManager.songs.count)")
             ]
         case .playlists:
             return musicManager.playlists.map {
@@ -159,15 +154,26 @@ struct IPodView: View {
                 IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.artist, hasDisclosure: false)
             }
         case .settings:
+            let sleepText = musicManager.sleepTimerMinutes.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang)
             return [
-                IPodMenuRow(id: "s_chassis", title: "機身配色", hasDisclosure: false, badge: settings.ipodChassis.rawValue),
-                IPodMenuRow(id: "s_shuffle", title: "隨機播放", hasDisclosure: false, badge: musicManager.shuffleOption.rawValue),
-                IPodMenuRow(id: "s_repeat", title: "循環模式", hasDisclosure: false, badge: musicManager.repeatOption.rawValue),
-                IPodMenuRow(id: "s_haptics", title: "轉盤震動回饋", hasDisclosure: false, badge: settings.hapticsEnabled ? "開啟" : "關閉"),
-                IPodMenuRow(id: "s_click", title: "經典轉盤音效", hasDisclosure: false, badge: settings.clickSoundEnabled ? "開啟" : "關閉"),
-                IPodMenuRow(id: "s_sleep", title: "睡眠定時器", hasDisclosure: false, badge: musicManager.sleepTimerMinutes.map { "\($0) 分" } ?? "關閉"),
-                IPodMenuRow(id: "s_sync", title: "重新同步 Apple Music", hasDisclosure: false)
+                IPodMenuRow(id: "s_chassis", title: L10n.t(.ipodChassis, lang), hasDisclosure: false, badge: settings.ipodChassis.localizedName(lang)),
+                IPodMenuRow(id: "s_shuffle", title: L10n.t(.ipodShuffle, lang), hasDisclosure: false, badge: musicManager.shuffleOption.localizedName(lang)),
+                IPodMenuRow(id: "s_repeat", title: L10n.t(.ipodRepeat, lang), hasDisclosure: false, badge: musicManager.repeatOption.localizedName(lang)),
+                IPodMenuRow(id: "s_haptics", title: L10n.t(.ipodHaptics, lang), hasDisclosure: false, badge: settings.hapticsEnabled ? L10n.t(.on, lang) : L10n.t(.off, lang)),
+                IPodMenuRow(id: "s_click", title: L10n.t(.ipodClickSound, lang), hasDisclosure: false, badge: settings.clickSoundEnabled ? L10n.t(.on, lang) : L10n.t(.off, lang)),
+                IPodMenuRow(id: "s_sleep", title: L10n.t(.ipodSleepTimer, lang), hasDisclosure: false, badge: sleepText),
+                IPodMenuRow(id: "s_lang", title: L10n.t(.ipodLanguage, lang), hasDisclosure: true, badge: lang.shortCode),
+                IPodMenuRow(id: "s_sync", title: L10n.t(.ipodSyncMusic, lang), hasDisclosure: false)
             ]
+        case .language:
+            return AppLanguage.allCases.map { l in
+                IPodMenuRow(
+                    id: "lang_\(l.rawValue)",
+                    title: l.nativeName,
+                    hasDisclosure: false,
+                    badge: settings.language == l ? "✓" : nil
+                )
+            }
         case .nowPlaying:
             return []
         }
@@ -294,9 +300,21 @@ struct IPodView: View {
             case 3: settings.hapticsEnabled.toggle()
             case 4: settings.clickSoundEnabled.toggle()
             case 5: musicManager.cycleSleepTimer()
-            case 6: onOpenPermissions()
+            case 6:
+                pushPage(.language)
+                if let langIdx = AppLanguage.allCases.firstIndex(of: settings.language) {
+                    setCurrentSelection(langIdx)
+                }
+            case 7: onOpenPermissions()
             default: break
             }
+
+        case .language:
+            let all = AppLanguage.allCases
+            if idx < all.count {
+                settings.language = all[idx]
+            }
+            handleMenuBack()
 
         case .nowPlaying:
             break

@@ -19,6 +19,8 @@ struct ClickWheelView: View {
     @State private var didScrollInGesture: Bool = false
     @State private var dragStartPoint: CGPoint? = nil
     @State private var isCenterPressed: Bool = false
+    @State private var lastTickTime: Date? = nil
+    @State private var rapidSpinStreak: Int = 0
 
     private var centerDiameter: CGFloat {
         round(wheelDiameter * 0.356)
@@ -144,13 +146,15 @@ struct ClickWheelView: View {
                         let stepThreshold = 0.27 / max(0.5, min(2.0, sensitivity))
                         while accumulatedRadians >= stepThreshold {
                             accumulatedRadians -= stepThreshold
+                            let stride = nextSpinStride()
                             HapticManager.shared.wheelTick(haptics: hapticsEnabled, sound: clickSoundEnabled)
-                            onScroll(1)
+                            onScroll(stride)
                         }
                         while accumulatedRadians <= -stepThreshold {
                             accumulatedRadians += stepThreshold
+                            let stride = nextSpinStride()
                             HapticManager.shared.wheelTick(haptics: hapticsEnabled, sound: clickSoundEnabled)
-                            onScroll(-1)
+                            onScroll(-stride)
                         }
                     }
                 }
@@ -163,6 +167,8 @@ struct ClickWheelView: View {
                     accumulatedRadians = 0
                     dragStartPoint = nil
                     didScrollInGesture = false
+                    lastTickTime = nil
+                    rapidSpinStreak = 0
                 }
 
                 guard !didScrollInGesture else { return }
@@ -187,6 +193,23 @@ struct ClickWheelView: View {
                     onPrevTap()
                 }
             }
+    }
+
+    private func nextSpinStride() -> Int {
+        let now = Date()
+        if let prev = lastTickTime, now.timeIntervalSince(prev) < 0.14 {
+            rapidSpinStreak += 1
+        } else {
+            rapidSpinStreak = 0
+        }
+        lastTickTime = now
+
+        switch rapidSpinStreak {
+        case 0..<8: return 1
+        case 8..<18: return 2
+        case 18..<32: return 4
+        default: return 8
+        }
     }
 
     // MARK: - Chassis Styling

@@ -35,6 +35,10 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(wheelSensitivity, forKey: "pw_wheelSensitivity") }
     }
 
+    @Published var language: AppLanguage {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: "pw_language") }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         self.playerMode = PlayerMode(rawValue: defaults.string(forKey: "pw_playerMode") ?? "") ?? .ipod
@@ -46,6 +50,12 @@ final class AppSettings: ObservableObject {
         self.clickSoundEnabled = defaults.object(forKey: "pw_clickSoundEnabled") as? Bool ?? true
         let savedSens = defaults.double(forKey: "pw_wheelSensitivity")
         self.wheelSensitivity = savedSens > 0 ? savedSens : 1.0
+        if let savedLang = defaults.string(forKey: "pw_language"),
+           let parsedLang = AppLanguage(rawValue: savedLang) {
+            self.language = parsedLang
+        } else {
+            self.language = AppLanguage.systemDefault
+        }
     }
 
     func toggleMode() {

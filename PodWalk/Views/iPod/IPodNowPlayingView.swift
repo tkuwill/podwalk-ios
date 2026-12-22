@@ -2,6 +2,7 @@ import SwiftUI
 
 struct IPodNowPlayingView: View {
     @ObservedObject var musicManager: AppleMusicManager
+    let language: AppLanguage
     let isScrubbing: Bool
 
     var body: some View {
@@ -46,12 +47,12 @@ struct IPodNowPlayingView: View {
                         .rotation3DEffect(.degrees(8), axis: (x: 0, y: 1, z: 0))
 
                     VStack(alignment: .leading, spacing: isCompact ? 3 : 5) {
-                        Text(musicManager.currentTrack?.title ?? "未在播放")
+                        Text(musicManager.currentTrack?.title ?? L10n.t(.notPlaying, language))
                             .font(.system(size: isCompact ? 14.5 : 16, weight: .bold))
                             .foregroundColor(.black)
                             .lineLimit(2)
 
-                        Text(musicManager.currentTrack?.artist ?? "請選擇歌曲")
+                        Text(musicManager.currentTrack?.artist ?? L10n.t(.selectSongHint, language))
                             .font(.system(size: isCompact ? 12 : 13, weight: .semibold))
                             .foregroundColor(Color(hex: 0x4A4F57))
                             .lineLimit(1)
@@ -64,7 +65,7 @@ struct IPodNowPlayingView: View {
                         Spacer(minLength: 2)
 
                         if isScrubbing {
-                            Text("轉動轉盤調整進度")
+                            Text(L10n.t(.ipodScrubbingHint, language))
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 6)
@@ -72,7 +73,7 @@ struct IPodNowPlayingView: View {
                                 .background(Color(hex: 0x2B7DE9))
                                 .clipShape(Capsule())
                         } else {
-                            Text("按中間鍵可拉動進度")
+                            Text(L10n.t(.ipodPressCenterScrubHint, language))
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(Color(hex: 0x8C939D))
                         }

@@ -9,6 +9,8 @@ struct WalkmanView: View {
     @State private var isDraggingSlider: Bool = false
     @State private var sliderTime: TimeInterval = 0
 
+    private var lang: AppLanguage { settings.language }
+
     private var displayTime: TimeInterval {
         isDraggingSlider ? sliderTime : musicManager.currentTime
     }
@@ -54,7 +56,7 @@ struct WalkmanView: View {
                             HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                             settings.cycleWalkmanStyle()
                         } label: {
-                            Text(settings.walkmanStyle.rawValue)
+                            Text(settings.walkmanStyle.localizedName(lang))
                                 .font(.system(size: 10.5, weight: .bold))
                                 .foregroundColor(.white.opacity(0.92))
                                 .lineLimit(1)
@@ -76,6 +78,7 @@ struct WalkmanView: View {
                         isPlaying: musicManager.isPlaying,
                         progress: progressRatio,
                         style: settings.walkmanStyle,
+                        language: lang,
                         deckHeight: deckH
                     )
                     .padding(.horizontal, 18)
@@ -142,7 +145,7 @@ struct WalkmanView: View {
             }
         }
         .sheet(isPresented: $showLibrarySheet) {
-            WalkmanLibrarySheet(musicManager: musicManager)
+            WalkmanLibrarySheet(musicManager: musicManager, language: lang)
         }
     }
 
@@ -161,8 +164,9 @@ struct WalkmanView: View {
                     Circle()
                         .fill(musicManager.isDemoMode ? Color.orange : Color.green)
                         .frame(width: 7, height: 7)
-                    Text(musicManager.isDemoMode ? "音樂庫" : "Music")
+                    Text(musicManager.isDemoMode ? L10n.t(.libraryPillDemo, lang) : L10n.t(.libraryPillMusic, lang))
                         .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
                 }
                 .foregroundColor(.white.opacity(0.95))
                 .padding(.horizontal, 10)
@@ -195,12 +199,12 @@ struct WalkmanView: View {
                     .foregroundColor(lcdTextColor)
             }
 
-            Text(musicManager.currentTrack?.title ?? "PRESS EJECT TO LOAD MUSIC")
+            Text(musicManager.currentTrack?.title ?? L10n.t(.cassettePressEjectLoad, lang))
                 .font(.system(size: 15, weight: .bold, design: .monospaced))
                 .foregroundColor(lcdTextColor)
                 .lineLimit(1)
 
-            Text(musicManager.currentTrack?.artist ?? "Apple Music Ready")
+            Text(musicManager.currentTrack?.artist ?? L10n.t(.cassetteReady, lang))
                 .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                 .foregroundColor(lcdTextColor.opacity(0.78))
                 .lineLimit(1)
@@ -267,7 +271,7 @@ struct WalkmanView: View {
 
             WalkmanMechanicalButton(
                 icon: "eject.fill",
-                label: "選歌",
+                label: L10n.t(.cassetteEjectLabel, lang),
                 isPrimary: false,
                 height: buttonHeight,
                 haptics: settings.hapticsEnabled,

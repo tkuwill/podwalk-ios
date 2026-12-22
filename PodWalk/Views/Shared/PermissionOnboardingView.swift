@@ -3,12 +3,15 @@ import UIKit
 
 struct PermissionOnboardingView: View {
     @ObservedObject var musicManager: AppleMusicManager
+    @ObservedObject var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
+
+    private var lang: AppLanguage { settings.language }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 18) {
                     ZStack {
                         Circle()
                             .fill(
@@ -18,24 +21,27 @@ struct PermissionOnboardingView: View {
                                     endPoint: .bottomTrailing
                                 )
                             )
-                            .frame(width: 84, height: 84)
+                            .frame(width: 78, height: 78)
                         Image(systemName: "music.note.house.fill")
-                            .font(.system(size: 36))
+                            .font(.system(size: 34))
                             .foregroundColor(.white)
                     }
-                    .padding(.top, 12)
+                    .padding(.top, 10)
 
                     VStack(spacing: 8) {
-                        Text("連接 Apple Music 資料庫")
+                        Text(L10n.t(.permHeading, lang))
                             .font(.title2.bold())
                             .multilineTextAlignment(.center)
-                        Text("PodWalk 使用 iOS 原生媒體庫引擎，直接讀取您加入 Apple Music 資料庫的歌曲、專輯與歌單，並支援背景播放與無損音質。")
+                        Text(L10n.t(.permBody, lang))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 16)
                     }
+
+                    // In-App Language Picker Card (8 languages)
+                    languageCard
 
                     statusCard
 
@@ -44,7 +50,7 @@ struct PermissionOnboardingView: View {
                             Button {
                                 musicManager.requestAuthorization()
                             } label: {
-                                Label("允許存取 Apple Music 資料庫", systemImage: "checkmark.shield.fill")
+                                Label(L10n.t(.permAllowButton, lang), systemImage: "checkmark.shield.fill")
                                     .font(.headline)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
@@ -56,7 +62,7 @@ struct PermissionOnboardingView: View {
                                     UIApplication.shared.open(url)
                                 }
                             } label: {
-                                Label("前往 iOS 設定開啟「媒體與 Apple Music」", systemImage: "gear")
+                                Label(L10n.t(.permOpenSettingsButton, lang), systemImage: "gear")
                                     .font(.headline)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
@@ -67,7 +73,7 @@ struct PermissionOnboardingView: View {
                                 musicManager.loadLibraryAsync()
                                 dismiss()
                             } label: {
-                                Label("重新同步 Apple Music 資料庫", systemImage: "arrow.clockwise")
+                                Label(L10n.t(.permResyncButton, lang), systemImage: "arrow.clockwise")
                                     .font(.headline)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
@@ -79,7 +85,7 @@ struct PermissionOnboardingView: View {
                             musicManager.enableDemoModeFallback(silent: false)
                             dismiss()
                         } label: {
-                            Text("使用內建 Lo-Fi 展示模式（Demo Mode）試聽")
+                            Text(L10n.t(.permDemoButton, lang))
                                 .font(.subheadline.weight(.medium))
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)
@@ -91,11 +97,11 @@ struct PermissionOnboardingView: View {
                     .padding(.bottom, 24)
                 }
             }
-            .navigationTitle("資料庫設定")
+            .navigationTitle(L10n.t(.permNavTitle, lang))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.t(.done, lang)) { dismiss() }
                 }
             }
             .onChange(of: musicManager.authState) { newValue in
@@ -104,6 +110,25 @@ struct PermissionOnboardingView: View {
                 }
             }
         }
+    }
+
+    private var languageCard: some View {
+        HStack {
+            Label(L10n.t(.permLanguageLabel, lang), systemImage: "globe")
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            Picker("", selection: $settings.language) {
+                ForEach(AppLanguage.allCases) { option in
+                    Text(option.nativeName).tag(option)
+                }
+            }
+            .pickerStyle(.menu)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 20)
     }
 
     private var statusCard: some View {
@@ -126,7 +151,7 @@ struct PermissionOnboardingView: View {
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text("提示：免費 Apple ID 側載版可完整讀取並播放您 Apple Music「資料庫」內的音樂。若歌曲清單為空，請確認 iPhone 設定 → App → 音樂 中的「同步資料庫」已開啟。")
+            Text(L10n.t(.permTip, lang))
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -141,13 +166,15 @@ struct PermissionOnboardingView: View {
     private var statusTitle: String {
         switch musicManager.authState {
         case .authorized:
-            return musicManager.isDemoMode ? "已授權（目前為展示模式）" : "已連接 Apple Music（\(musicManager.songs.count) 首歌）"
+            return musicManager.isDemoMode
+                ? L10n.t(.permStatusAuthorizedDemo, lang)
+                : L10n.authorizedCount(musicManager.songs.count, lang)
         case .notDetermined:
-            return "尚未授權存取媒體資料庫"
+            return L10n.t(.permStatusNotDetermined, lang)
         case .denied:
-            return "媒體資料庫權限已關閉"
+            return L10n.t(.permStatusDenied, lang)
         case .restricted:
-            return "此裝置限制存取媒體資料庫"
+            return L10n.t(.permStatusRestricted, lang)
         }
     }
 

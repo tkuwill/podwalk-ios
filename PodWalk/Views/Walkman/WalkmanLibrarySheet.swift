@@ -2,14 +2,24 @@ import SwiftUI
 
 struct WalkmanLibrarySheet: View {
     @ObservedObject var musicManager: AppleMusicManager
+    var language: AppLanguage = .zhHant
     @Environment(\.dismiss) private var dismiss
 
     enum Tab: String, CaseIterable, Identifiable {
-        case playlists = "歌單"
-        case albums = "專輯"
-        case artists = "藝人"
-        case songs = "歌曲"
+        case playlists
+        case albums
+        case artists
+        case songs
         var id: String { rawValue }
+
+        func label(_ lang: AppLanguage) -> String {
+            switch self {
+            case .playlists: return L10n.t(.tabPlaylists, lang)
+            case .albums: return L10n.t(.tabAlbums, lang)
+            case .artists: return L10n.t(.tabArtists, lang)
+            case .songs: return L10n.t(.tabSongs, lang)
+            }
+        }
     }
 
     @State private var selectedTab: Tab = .playlists
@@ -18,9 +28,9 @@ struct WalkmanLibrarySheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("分類", selection: $selectedTab) {
+                Picker("", selection: $selectedTab) {
                     ForEach(Tab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
+                        Text(tab.label(language)).tag(tab)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -38,7 +48,7 @@ struct WalkmanLibrarySheet: View {
                                     ArtworkView(track: playlist.tracks.first, size: 42, cornerRadius: 6)
                                     VStack(alignment: .leading) {
                                         Text(playlist.name).font(.headline)
-                                        Text("\(playlist.tracks.count) 首歌曲")
+                                        Text(L10n.tracksCount(playlist.tracks.count, language))
                                             .font(.caption)
                                             .foregroundColor(.secondary)
                                     }
@@ -55,7 +65,7 @@ struct WalkmanLibrarySheet: View {
                                     ArtworkView(track: album.representativeTrack, size: 42, cornerRadius: 6)
                                     VStack(alignment: .leading) {
                                         Text(album.title).font(.headline)
-                                        Text("\(album.artist) · \(album.tracks.count) 首")
+                                        Text("\(album.artist) · \(L10n.tracksCount(album.tracks.count, language))")
                                             .font(.caption)
                                             .foregroundColor(.secondary)
                                     }
@@ -74,7 +84,7 @@ struct WalkmanLibrarySheet: View {
                                         .foregroundColor(.accentColor)
                                     VStack(alignment: .leading) {
                                         Text(artist.name).font(.headline)
-                                        Text("\(artist.tracks.count) 首歌曲")
+                                        Text(L10n.tracksCount(artist.tracks.count, language))
                                             .font(.caption)
                                             .foregroundColor(.secondary)
                                     }
@@ -111,12 +121,12 @@ struct WalkmanLibrarySheet: View {
                 }
                 .listStyle(.plain)
             }
-            .navigationTitle("選擇卡帶曲目")
+            .navigationTitle(L10n.t(.cassetteLibraryTitle, language))
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: "搜尋歌曲、專輯、藝人或歌單")
+            .searchable(text: $searchText, prompt: L10n.t(.cassetteSearchPrompt, language))
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("關閉") { dismiss() }
+                    Button(L10n.t(.close, language)) { dismiss() }
                 }
             }
         }

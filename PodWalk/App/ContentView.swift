@@ -36,7 +36,7 @@ struct ContentView: View {
         }
         .preferredColorScheme(settings.playerMode == .ipod && settings.ipodChassis == .silver ? .light : .dark)
         .sheet(isPresented: $showPermissionsSheet) {
-            PermissionOnboardingView(musicManager: musicManager)
+            PermissionOnboardingView(musicManager: musicManager, settings: settings)
         }
         .onAppear {
             if !didCheckInitialAuth {

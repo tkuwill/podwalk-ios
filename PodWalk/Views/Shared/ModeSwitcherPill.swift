@@ -18,10 +18,10 @@ struct ModeSwitcherPill: View {
                     HStack(spacing: 4) {
                         Image(systemName: mode.systemIcon)
                             .font(.system(size: 10.5, weight: .semibold))
-                        Text(mode.shortLabel)
+                        Text(mode.localizedShortLabel(settings.language))
                             .font(.system(size: 11, weight: .bold))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.85)
+                            .minimumScaleFactor(0.8)
                     }
                     .foregroundColor(
                         isSelected
