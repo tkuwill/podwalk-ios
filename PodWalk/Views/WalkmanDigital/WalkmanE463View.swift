@@ -1612,8 +1612,8 @@ struct WalkmanE463View: View {
     private func syncMoodChannelPlaybackOnSwitch() {
         guard let chosen = currentMoodChannel() else { return }
         if musicManager.isPlaying {
-            // Animation-first 0.18s debounced switch + fresh random song so switching feels silky 60fps & spontaneous
-            musicManager.playMoodChannel(chosen, useExistingPreview: false, delaySeconds: 0.18)
+            // Animation-first 0.32s debounced switch + fresh random song so rapid browsing never triggers system IPC
+            musicManager.playMoodChannel(chosen, useExistingPreview: false, delaySeconds: 0.32)
         } else {
             // While paused, roll a fresh random song preview so switching back-and-forth always shows a new track
             musicManager.stagePausedMoodChannel(chosen)

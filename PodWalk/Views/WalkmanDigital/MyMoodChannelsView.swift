@@ -27,229 +27,26 @@ struct MyMoodChannelsView: View {
         let safeIdx = wrappedIndex(scrollPosition, count: count)
         let activeChannel = count > 0 ? list[safeIdx] : nil
 
-        let isPlayingThisChannel = (activeChannel?.kind == musicManager.activeMoodChannelKind)
-        let previewTrack: PodTrack? = {
-            guard let ch = activeChannel else { return nil }
-            if isPlayingThisChannel {
-                return musicManager.currentTrack ?? musicManager.moodPreviewTracks[ch.kind] ?? ch.tracks.first
-            }
-            return musicManager.moodPreviewTracks[ch.kind] ?? ch.tracks.first
-        }()
-        let shownTime: TimeInterval = isPlayingThisChannel ? musicManager.currentTime : 0
-        let shownDuration: TimeInterval = isPlayingThisChannel ? musicManager.duration : (previewTrack?.duration ?? 0)
-        let progressRatio: Double = shownDuration > 0 ? max(0, min(1, shownTime / shownDuration)) : 0
-
         return ZStack {
             Color(hex: 0x050608)
 
             VStack(spacing: 0) {
-                // MARK: Top Continuous Vertical Sliding Channel Strip + Exact Right-Edge 10-Dot Rail
-                GeometryReader { geo in
-                    let totalH = geo.size.height
-                    let activeH = totalH * 0.53
-                    let peekH = (totalH - activeH) * 0.5
-                    let stepH = (activeH + peekH) * 0.5
-                    let visibleSlots = Array((scrollPosition - 2)...(scrollPosition + 2))
-
-                    ZStack(alignment: .trailing) {
-                        // Continuous sliding strip: every press glides physically up/down with zero snap!
-                        ZStack {
-                            Color.black
-
-                            if count > 0 {
-                                ForEach(visibleSlots, id: \.self) { slot in
-                                    let rel = slot - scrollPosition
-                                    let chIdx = wrappedIndex(slot, count: count)
-                                    let channel = list[chIdx]
-                                    let isCenter = (rel == 0)
-
-                                    // Match real NWZ-E453: top boundary above index 0 & bottom boundary below index 9 fade cleanly when resting
-                                    let isBoundaryBlank = (rel == -1 && safeIdx == 0) || (rel == 1 && safeIdx == count - 1)
-                                    let rowH = isCenter ? activeH : peekH
-                                    let yOffset: CGFloat = {
-                                        if rel == 0 { return 0 }
-                                        if rel == -1 { return -stepH }
-                                        if rel == 1 { return stepH }
-                                        return CGFloat(rel) * stepH
-                                    }()
-
-                                    ZStack {
-                                        MyMoodChannelBackdrop(kind: channel.kind, timeSlot: channel.timeSlot)
-                                            .drawingGroup()
-                                            .overlay(
-                                                Color.black.opacity(isCenter ? 0.16 : 0.62)
-                                            )
-
-                                        Text(channel.title(language))
-                                            .font(.system(
-                                                size: isCenter ? (isCompact ? 15 : 17.5) : (isCompact ? 12.5 : 14),
-                                                weight: isCenter ? .heavy : .bold
-                                            ))
-                                            .foregroundColor(.white.opacity(isCenter ? 1.0 : 0.88))
-                                            .shadow(color: .black.opacity(0.95), radius: isCenter ? 3 : 2, x: 0, y: 1)
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.75)
-                                            .padding(.horizontal, 22)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: rowH)
-                                    .clipped()
-                                    .offset(y: yOffset)
-                                    .opacity(isBoundaryBlank ? 0.0 : (abs(rel) >= 2 ? 0.0 : 1.0))
-                                    .zIndex(isCenter ? 10 : 5)
-                                }
-                            }
-
-                            // Stationary classic Walkman golden Up & Down border triangles framing the center window
-                            VStack {
-                                WalkmanTriangle(pointingUp: true)
-                                    .fill(Color(hex: 0xFACC15))
-                                    .overlay(
-                                        WalkmanTriangle(pointingUp: true)
-                                            .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
-                                    )
-                                    .frame(width: 11, height: 6.5)
-                                    .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
-                                    .offset(y: -2)
-
-                                Spacer()
-
-                                WalkmanTriangle(pointingUp: false)
-                                    .fill(Color(hex: 0xFACC15))
-                                    .overlay(
-                                        WalkmanTriangle(pointingUp: false)
-                                            .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
-                                    )
-                                    .frame(width: 11, height: 6.5)
-                                    .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
-                                    .offset(y: 2)
-                            }
-                            .frame(height: activeH)
-                            .zIndex(20)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
-                        .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.88), value: scrollPosition)
-
-                        // Exact NWZ-E453 Right-Edge 10-Dot Vertical Indicator Rail
-                        VStack(spacing: 0) {
-                            ForEach(0..<count, id: \.self) { idx in
-                                let isCurrent = (idx == safeIdx)
-                                ZStack {
-                                    if isCurrent {
-                                        Circle()
-                                            .fill(Color.white)
-                                            .frame(width: 6, height: 6)
-                                            .overlay(
-                                                Circle()
-                                                    .stroke(Color.black.opacity(0.72), lineWidth: 0.9)
-                                            )
-                                            .shadow(color: .white.opacity(0.65), radius: 2, x: 0, y: 0)
-                                    } else {
-                                        Circle()
-                                            .fill(Color.white.opacity(0.85))
-                                            .frame(width: 2.4, height: 2.4)
-                                            .overlay(
-                                                Circle()
-                                                    .stroke(Color.black.opacity(0.55), lineWidth: 0.5)
-                                            )
-                                    }
-                                }
-                                .frame(width: 8, height: 8)
-                                if idx < count - 1 {
-                                    Spacer(minLength: 0)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 6)
-                        .padding(.trailing, 7)
-                        .animation(.easeOut(duration: 0.16), value: safeIdx)
-                    }
-                }
+                // Isolated carousel subview: does NOT re-render on 0.5s progress ticks!
+                MyMoodCarouselStrip(
+                    channels: list,
+                    language: language,
+                    scrollPosition: scrollPosition,
+                    isCompact: isCompact
+                )
+                .equatable()
                 .frame(maxHeight: .infinity)
 
-                // MARK: Middle Song Count + Time + Classic Lime-Green Progress Line
-                VStack(spacing: 3) {
-                    HStack {
-                        Text("\(activeChannel?.tracks.count ?? 0)")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.82))
-                        Spacer()
-                        Text("\(shownTime.formattedMMSS)/\(shownDuration.formattedMMSS)")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.78))
-                    }
-                    .padding(.horizontal, 10)
-
-                    GeometryReader { barGeo in
-                        ZStack(alignment: .leading) {
-                            Rectangle()
-                                .fill(Color.white.opacity(0.20))
-                                .frame(height: 2.2)
-                            Rectangle()
-                                .fill(Color(hex: 0x84CC16))
-                                .frame(width: max(3, barGeo.size.width * progressRatio), height: 2.2)
-                        }
-                    }
-                    .frame(height: 2.5)
-                    .padding(.horizontal, 10)
-                }
-                .padding(.top, 5)
-                .padding(.bottom, 5)
-                .background(Color(hex: 0x0B0D11))
-
-                // MARK: Bottom Compact Track Metadata Strip (Exact NWZ-E453 Footer)
-                HStack(spacing: 10) {
-                    ArtworkView(track: previewTrack, size: isCompact ? 34 : 40, cornerRadius: 3)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 3)
-                                .stroke(Color.white.opacity(0.22), lineWidth: 0.8)
-                        )
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "music.note")
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundColor(.white.opacity(0.85))
-                                .frame(width: 10)
-                            Text(previewTrack?.title ?? L10n.t(.emptyTracks, language))
-                                .font(.system(size: isCompact ? 11 : 12, weight: .semibold))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                        }
-
-                        HStack(spacing: 5) {
-                            Image(systemName: "person.fill")
-                                .font(.system(size: 8.5, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.65))
-                                .frame(width: 10)
-                            Text(previewTrack?.artist ?? "—")
-                                .font(.system(size: isCompact ? 9.5 : 10.5, weight: .medium))
-                                .foregroundColor(.white.opacity(0.80))
-                                .lineLimit(1)
-                        }
-
-                        HStack(spacing: 5) {
-                            Image(systemName: "opticaldisc")
-                                .font(.system(size: 8.5, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.55))
-                                .frame(width: 10)
-                            Text(previewTrack?.album ?? "—")
-                                .font(.system(size: isCompact ? 9 : 10, weight: .regular))
-                                .foregroundColor(.white.opacity(0.62))
-                                .lineLimit(1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, isCompact ? 5 : 7)
-                .background(
-                    LinearGradient(
-                        colors: [Color(hex: 0x10131A), Color(hex: 0x07090D)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                // Lightweight footer subview that observes live playback progress
+                MyMoodPlaybackFooter(
+                    musicManager: musicManager,
+                    activeChannel: activeChannel,
+                    language: language,
+                    isCompact: isCompact
                 )
             }
 
@@ -277,6 +74,259 @@ struct MyMoodChannelsView: View {
                 }
                 .transition(.opacity)
             }
+        }
+    }
+}
+
+/// Pure value-driven carousel strip — completely isolated from AppleMusicManager's 0.5s timer ticks
+private struct MyMoodCarouselStrip: View, Equatable {
+    let channels: [MyMoodChannel]
+    let language: AppLanguage
+    let scrollPosition: Int
+    let isCompact: Bool
+
+    static func == (lhs: MyMoodCarouselStrip, rhs: MyMoodCarouselStrip) -> Bool {
+        lhs.scrollPosition == rhs.scrollPosition
+        && lhs.language == rhs.language
+        && lhs.isCompact == rhs.isCompact
+        && lhs.channels.count == rhs.channels.count
+        && lhs.channels.first?.timeSlot == rhs.channels.first?.timeSlot
+    }
+
+    private func wrappedIndex(_ pos: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return ((pos % count) + count) % count
+    }
+
+    var body: some View {
+        let count = channels.count
+        let safeIdx = wrappedIndex(scrollPosition, count: count)
+
+        GeometryReader { geo in
+            let totalH = geo.size.height
+            let activeH = totalH * 0.53
+            let peekH = (totalH - activeH) * 0.5
+            let stepH = (activeH + peekH) * 0.5
+            let visibleSlots = Array((scrollPosition - 2)...(scrollPosition + 2))
+
+            ZStack(alignment: .trailing) {
+                ZStack {
+                    Color.black
+
+                    if count > 0 {
+                        ForEach(visibleSlots, id: \.self) { slot in
+                            let rel = slot - scrollPosition
+                            let chIdx = wrappedIndex(slot, count: count)
+                            let channel = channels[chIdx]
+                            let isCenter = (rel == 0)
+
+                            let isBoundaryBlank = (rel == -1 && safeIdx == 0) || (rel == 1 && safeIdx == count - 1)
+                            let rowH = isCenter ? activeH : peekH
+                            let yOffset: CGFloat = {
+                                if rel == 0 { return 0 }
+                                if rel == -1 { return -stepH }
+                                if rel == 1 { return stepH }
+                                return CGFloat(rel) * stepH
+                            }()
+
+                            ZStack {
+                                MyMoodChannelBackdrop(kind: channel.kind, timeSlot: channel.timeSlot)
+                                    .drawingGroup()
+                                    .overlay(
+                                        Color.black.opacity(isCenter ? 0.16 : 0.62)
+                                    )
+
+                                Text(channel.title(language))
+                                    .font(.system(
+                                        size: isCenter ? (isCompact ? 15 : 17.5) : (isCompact ? 12.5 : 14),
+                                        weight: isCenter ? .heavy : .bold
+                                    ))
+                                    .foregroundColor(.white.opacity(isCenter ? 1.0 : 0.88))
+                                    .shadow(color: .black.opacity(0.95), radius: isCenter ? 3 : 2, x: 0, y: 1)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                    .padding(.horizontal, 22)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: rowH)
+                            .clipped()
+                            .offset(y: yOffset)
+                            .opacity(isBoundaryBlank ? 0.0 : (abs(rel) >= 2 ? 0.0 : 1.0))
+                            .zIndex(isCenter ? 10 : 5)
+                        }
+                    }
+
+                    // Stationary classic Walkman golden Up & Down border triangles framing the center window
+                    VStack {
+                        WalkmanTriangle(pointingUp: true)
+                            .fill(Color(hex: 0xFACC15))
+                            .overlay(
+                                WalkmanTriangle(pointingUp: true)
+                                    .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
+                            )
+                            .frame(width: 11, height: 6.5)
+                            .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
+                            .offset(y: -2)
+
+                        Spacer()
+
+                        WalkmanTriangle(pointingUp: false)
+                            .fill(Color(hex: 0xFACC15))
+                            .overlay(
+                                WalkmanTriangle(pointingUp: false)
+                                    .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
+                            )
+                            .frame(width: 11, height: 6.5)
+                            .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
+                            .offset(y: 2)
+                    }
+                    .frame(height: activeH)
+                    .zIndex(20)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.88), value: scrollPosition)
+
+                // Exact NWZ-E453 Right-Edge 10-Dot Vertical Indicator Rail
+                VStack(spacing: 0) {
+                    ForEach(0..<count, id: \.self) { idx in
+                        let isCurrent = (idx == safeIdx)
+                        ZStack {
+                            if isCurrent {
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: 6, height: 6)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.black.opacity(0.72), lineWidth: 0.9)
+                                    )
+                                    .shadow(color: .white.opacity(0.65), radius: 2, x: 0, y: 0)
+                            } else {
+                                Circle()
+                                    .fill(Color.white.opacity(0.85))
+                                    .frame(width: 2.4, height: 2.4)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.black.opacity(0.55), lineWidth: 0.5)
+                                    )
+                            }
+                        }
+                        .frame(width: 8, height: 8)
+                        if idx < count - 1 {
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+                .padding(.trailing, 7)
+                .animation(.easeOut(duration: 0.16), value: safeIdx)
+            }
+        }
+    }
+}
+
+/// Lightweight bottom bar observing live progress without triggering carousel redraws
+private struct MyMoodPlaybackFooter: View {
+    @ObservedObject var musicManager: AppleMusicManager
+    let activeChannel: MyMoodChannel?
+    let language: AppLanguage
+    let isCompact: Bool
+
+    var body: some View {
+        let isPlayingThisChannel = (activeChannel?.kind == musicManager.activeMoodChannelKind)
+        let previewTrack: PodTrack? = {
+            guard let ch = activeChannel else { return nil }
+            if isPlayingThisChannel {
+                return musicManager.currentTrack ?? musicManager.moodPreviewTracks[ch.kind] ?? ch.tracks.first
+            }
+            return musicManager.moodPreviewTracks[ch.kind] ?? ch.tracks.first
+        }()
+        let shownTime: TimeInterval = isPlayingThisChannel ? musicManager.currentTime : 0
+        let shownDuration: TimeInterval = isPlayingThisChannel ? musicManager.duration : (previewTrack?.duration ?? 0)
+        let progressRatio: Double = shownDuration > 0 ? max(0, min(1, shownTime / shownDuration)) : 0
+
+        VStack(spacing: 0) {
+            VStack(spacing: 3) {
+                HStack {
+                    Text("\(activeChannel?.tracks.count ?? 0)")
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.82))
+                    Spacer()
+                    Text("\(shownTime.formattedMMSS)/\(shownDuration.formattedMMSS)")
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.78))
+                }
+                .padding(.horizontal, 10)
+
+                GeometryReader { barGeo in
+                    ZStack(alignment: .leading) {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.20))
+                            .frame(height: 2.2)
+                        Rectangle()
+                            .fill(Color(hex: 0x84CC16))
+                            .frame(width: max(3, barGeo.size.width * progressRatio), height: 2.2)
+                    }
+                }
+                .frame(height: 2.5)
+                .padding(.horizontal, 10)
+            }
+            .padding(.top, 5)
+            .padding(.bottom, 5)
+            .background(Color(hex: 0x0B0D11))
+
+            HStack(spacing: 10) {
+                ArtworkView(track: previewTrack, size: isCompact ? 34 : 40, cornerRadius: 3)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3)
+                            .stroke(Color.white.opacity(0.22), lineWidth: 0.8)
+                    )
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(.white.opacity(0.85))
+                            .frame(width: 10)
+                        Text(previewTrack?.title ?? L10n.t(.emptyTracks, language))
+                            .font(.system(size: isCompact ? 11 : 12, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.65))
+                            .frame(width: 10)
+                        Text(previewTrack?.artist ?? "—")
+                            .font(.system(size: isCompact ? 9.5 : 10.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.80))
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "opticaldisc")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.55))
+                            .frame(width: 10)
+                        Text(previewTrack?.album ?? "—")
+                            .font(.system(size: isCompact ? 9 : 10, weight: .regular))
+                            .foregroundColor(.white.opacity(0.62))
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, isCompact ? 5 : 7)
+            .background(
+                LinearGradient(
+                    colors: [Color(hex: 0x10131A), Color(hex: 0x07090D)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
         }
     }
 }

@@ -43,6 +43,7 @@ final class AppleMusicManager: ObservableObject {
     @Published var sleepTimerPresetMinutes: Int? = nil
 
     private let player = MPMusicPlayerController.systemMusicPlayer
+    private let musicIPCQueue = DispatchQueue(label: "com.podwalk.music-ipc", qos: .userInitiated)
     private let demoSynth = DemoSynthPlayer()
     private let backgroundSleepKeeper = BackgroundSleepKeeper()
     private var progressTimer: Timer?
@@ -52,6 +53,7 @@ final class AppleMusicManager: ObservableObject {
     private var demoIndex: Int = 0
     private var shouldRestartFromBeginning: Bool = false
     private var isFastSeeking: Bool = false
+    private var playbackGeneration: Int = 0
     private var cancellables = Set<AnyCancellable>()
 
     private struct PreMoodPlaybackSnapshot {
@@ -63,6 +65,7 @@ final class AppleMusicManager: ObservableObject {
     private var pendingRestorePreMoodOnNowPlaying: Bool = false
     private var moodRecentTrackIDs: [MyMoodChannelKind: Set<String>] = [:]
     private var pendingMoodPlayWorkItem: DispatchWorkItem? = nil
+    private var isRefillingMoodQueue: Bool = false
 
     init() {
         configureAudioSession()
@@ -471,13 +474,14 @@ final class AppleMusicManager: ObservableObject {
         moodRecentTrackIDs[channel.kind] = recent
         moodPreviewTracks[channel.kind] = picked
 
-        // Build a shuffled queue with the freshly picked song at index 0
+        // Build a lightweight shuffled batch (max 30 tracks ≈ ~2 hours) so system Music IPC stays instant
+        // even for a 1,299-song library, while the channel UI still displays the full channel track count.
         var remaining = channel.tracks.filter { $0.id != picked.id }
         remaining.shuffle()
-        return [picked] + remaining
+        return [picked] + Array(remaining.prefix(29))
     }
 
-    /// Plays a mood channel with an optional short animation-first delay so SwiftUI channel slide runs at locked 60fps.
+    /// Plays a mood channel with an optional animation-first debounce so SwiftUI channel slide runs at locked 60fps.
     func playMoodChannel(_ channel: MyMoodChannel, useExistingPreview: Bool = false, delaySeconds: TimeInterval = 0) {
         guard !channel.tracks.isEmpty else { return }
         pendingMoodPlayWorkItem?.cancel()
@@ -488,7 +492,7 @@ final class AppleMusicManager: ObservableObject {
         if useExistingPreview, let preview = moodPreviewTracks[channel.kind] {
             var remaining = channel.tracks.filter { $0.id != preview.id }
             remaining.shuffle()
-            queue = [preview] + remaining
+            queue = [preview] + Array(remaining.prefix(29))
         } else {
             queue = rollFreshTrack(for: channel)
         }
@@ -518,6 +522,76 @@ final class AppleMusicManager: ObservableObject {
         _ = rollFreshTrack(for: channel)
     }
 
+    /// Seamlessly appends the next batch of 30 fresh unseen tracks to the active MyMood channel queue
+    /// when playback reaches the last 3 songs, without interrupting the currently playing track.
+    private func refillMoodChannelQueueIfNeeded() {
+        guard let activeKind = activeMoodChannelKind,
+              !isRefillingMoodQueue,
+              currentQueueCount > 0,
+              currentQueueIndex >= max(0, currentQueueCount - 3),
+              let channel = moodChannels.first(where: { $0.kind == activeKind }),
+              channel.tracks.count > 1 else {
+            return
+        }
+
+        isRefillingMoodQueue = true
+        let expectedGen = playbackGeneration
+
+        var seen = moodRecentTrackIDs[activeKind] ?? []
+        for t in currentQueue {
+            seen.insert(t.id)
+        }
+
+        var unseen = channel.tracks.filter { !seen.contains($0.id) }
+        if unseen.isEmpty {
+            // Full channel cycled! Start a fresh round excluding only the currently playing track
+            seen.removeAll()
+            if let curId = currentTrack?.id {
+                seen.insert(curId)
+                unseen = channel.tracks.filter { $0.id != curId }
+            } else {
+                unseen = channel.tracks
+            }
+        }
+
+        unseen.shuffle()
+        let nextBatch = Array(unseen.prefix(30))
+        guard !nextBatch.isEmpty else {
+            isRefillingMoodQueue = false
+            return
+        }
+
+        for t in nextBatch {
+            seen.insert(t.id)
+        }
+        moodRecentTrackIDs[activeKind] = seen
+
+        currentQueue.append(contentsOf: nextBatch)
+        currentQueueCount = currentQueue.count
+
+        if isDemoMode {
+            demoQueue.append(contentsOf: nextBatch)
+            isRefillingMoodQueue = false
+            return
+        }
+
+        let mediaItems = nextBatch.compactMap { $0.mediaItem }
+        guard !mediaItems.isEmpty else {
+            isRefillingMoodQueue = false
+            return
+        }
+
+        let sysPlayer = self.player
+        musicIPCQueue.async { [weak self] in
+            let descriptor = MPMusicPlayerMediaItemQueueDescriptor(itemCollection: MPMediaItemCollection(items: mediaItems))
+            sysPlayer.append(descriptor)
+            Task { @MainActor [weak self] in
+                guard let self, self.playbackGeneration == expectedGen else { return }
+                self.isRefillingMoodQueue = false
+            }
+        }
+    }
+
     // MARK: - Playback Controls
 
     func play(tracks: [PodTrack], startingAt index: Int = 0) {
@@ -526,6 +600,7 @@ final class AppleMusicManager: ObservableObject {
         pendingRestorePreMoodOnNowPlaying = false
         shouldRestartFromBeginning = false
         isFastSeeking = false
+        isRefillingMoodQueue = false
 
         if isDemoMode || tracks[safeIndex].mediaItem == nil {
             isDemoMode = true
@@ -546,16 +621,11 @@ final class AppleMusicManager: ObservableObject {
         let mediaItems = tracks.compactMap { $0.mediaItem }
         guard !mediaItems.isEmpty else { return }
 
-        let collection = MPMediaItemCollection(items: mediaItems)
-        player.setQueue(with: collection)
-        if safeIndex < mediaItems.count {
-            player.nowPlayingItem = mediaItems[safeIndex]
-        }
-        player.shuffleMode = shuffleOption.mpMode
-        player.repeatMode = repeatOption.mpMode
-        player.prepareToPlay()
-        player.currentPlaybackTime = 0
-        player.play()
+        // Update UI state immediately with zero main-thread hitch
+        playbackGeneration += 1
+        let expectedGen = playbackGeneration
+        let mpShuffle = shuffleOption.mpMode
+        let mpRepeat = repeatOption.mpMode
 
         currentQueue = tracks
         currentTrack = tracks[safeIndex]
@@ -564,6 +634,26 @@ final class AppleMusicManager: ObservableObject {
         isPlaying = true
         currentQueueCount = mediaItems.count
         currentQueueIndex = safeIndex
+
+        // Dispatch heavy MPMusicPlayerController IPC (setQueue + async prepareToPlay) off the main thread
+        // so switching channels or tracks never freezes the iPhone UI.
+        let sysPlayer = self.player
+        musicIPCQueue.async { [weak self] in
+            let collection = MPMediaItemCollection(items: mediaItems)
+            sysPlayer.setQueue(with: collection)
+            if safeIndex < mediaItems.count {
+                sysPlayer.nowPlayingItem = mediaItems[safeIndex]
+            }
+            sysPlayer.shuffleMode = mpShuffle
+            sysPlayer.repeatMode = mpRepeat
+            sysPlayer.prepareToPlay { _ in
+                Task { @MainActor [weak self] in
+                    guard let self, self.playbackGeneration == expectedGen, self.isPlaying else { return }
+                    sysPlayer.currentPlaybackTime = 0
+                    sysPlayer.play()
+                }
+            }
+        }
     }
 
     func togglePlayPause() {
@@ -892,6 +982,7 @@ final class AppleMusicManager: ObservableObject {
         } else {
             currentQueueIndex = 0
         }
+        refillMoodChannelQueueIfNeeded()
     }
 
     private func syncPlaybackStateFromSystem() {
