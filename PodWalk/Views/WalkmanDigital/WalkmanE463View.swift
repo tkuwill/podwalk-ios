@@ -788,21 +788,30 @@ private struct E463SpectrumView: View {
             let t = context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(0..<12, id: \.self) { i in
-                    let wave = isPlaying
-                        ? (0.25 + 0.75 * abs(sin(t * (3.2 + Double(i) * 0.45) + Double(i) * 0.8)))
-                        : 0.14
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.white, accent],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: max(3, 22 * wave))
+                    barView(height: barHeight(index: i, time: t))
                 }
             }
         }
+    }
+
+    private func barHeight(index: Int, time: Double) -> CGFloat {
+        guard isPlaying else { return 3.2 }
+        let idx = Double(index)
+        let phase = time * (3.2 + idx * 0.45) + idx * 0.8
+        let wave = 0.25 + 0.75 * abs(sin(phase))
+        return max(3.0, CGFloat(22.0 * wave))
+    }
+
+    private func barView(height: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 1.5)
+            .fill(
+                LinearGradient(
+                    colors: [Color.white, accent],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
     }
 }
