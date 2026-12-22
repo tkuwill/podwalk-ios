@@ -1452,6 +1452,7 @@ struct WalkmanE463View: View {
             return
         }
         if currentPage == .myMoodChannels {
+            musicManager.exitMoodChannelsToHome()
             pageStack = [.homeGrid]
             return
         }
@@ -1467,6 +1468,7 @@ struct WalkmanE463View: View {
             return
         }
         if currentPage == .homeGrid {
+            musicManager.restorePreMoodTrackAndPlayIfNeeded()
             pageStack = [.nowPlaying]
             return
         }
@@ -1502,8 +1504,7 @@ struct WalkmanE463View: View {
         case .coverScroll:
             stepCoverScroll(by: -1, triggerTapTilt: true)
         case .myMoodChannels:
-            let count = max(1, musicManager.moodChannels.count)
-            moodChannelIndex = max(0, min(count - 1, moodChannelIndex - 1))
+            stepMoodChannel(by: -1, commitPlaybackNow: true)
         case .homeGrid:
             gridIndex = (gridIndex - 3 + 9) % 9
         default:
@@ -1525,8 +1526,7 @@ struct WalkmanE463View: View {
         case .coverScroll:
             stepCoverScroll(by: 1, triggerTapTilt: true)
         case .myMoodChannels:
-            let count = max(1, musicManager.moodChannels.count)
-            moodChannelIndex = max(0, min(count - 1, moodChannelIndex + 1))
+            stepMoodChannel(by: 1, commitPlaybackNow: true)
         case .homeGrid:
             gridIndex = (gridIndex + 3) % 9
         default:
@@ -1588,6 +1588,35 @@ struct WalkmanE463View: View {
             activateHomeTile(gridIndex)
         default:
             activateListItem(at: listIndex)
+        }
+    }
+
+    private func stepMoodChannel(by delta: Int, commitPlaybackNow: Bool) {
+        musicManager.ensureMoodChannelsReady()
+        let channels = musicManager.moodChannels
+        guard !channels.isEmpty else { return }
+        let count = channels.count
+        let next = (moodChannelIndex + delta + count) % count
+        moodChannelIndex = next
+
+        if commitPlaybackNow {
+            syncMoodChannelPlaybackOnSwitch()
+        }
+    }
+
+    private func syncMoodChannelPlaybackOnSwitch() {
+        let channels = musicManager.moodChannels
+        guard !channels.isEmpty else { return }
+        let safeIdx = max(0, min(moodChannelIndex, channels.count - 1))
+        let chosen = channels[safeIdx]
+        if musicManager.isPlaying {
+            // Rule 5: While playing, switching channel automatically plays the newly selected channel
+            musicManager.playMoodChannel(chosen)
+        } else {
+            // Rule 6: While paused, stay paused and clear active channel so pressing Play starts this channel
+            if musicManager.activeMoodChannelKind != chosen.kind {
+                musicManager.activeMoodChannelKind = nil
+            }
         }
     }
 
@@ -1766,16 +1795,11 @@ struct WalkmanE463View: View {
             startWaterfallTimer(direction: direction)
 
         case .myMoodChannels:
-            let count = max(1, musicManager.moodChannels.count)
-            moodChannelIndex = max(0, min(count - 1, moodChannelIndex + direction))
+            stepMoodChannel(by: direction, commitPlaybackNow: false)
             waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.22, repeats: true) { _ in
                 Task { @MainActor in
-                    let total = max(1, musicManager.moodChannels.count)
-                    let next = max(0, min(total - 1, moodChannelIndex + direction))
-                    if next != moodChannelIndex {
-                        moodChannelIndex = next
-                        HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                    }
+                    stepMoodChannel(by: direction, commitPlaybackNow: false)
+                    HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                 }
             }
 
@@ -1859,6 +1883,7 @@ struct WalkmanE463View: View {
     }
 
     private func stopVerticalHold() {
+        let wasHoldingMoodChannel = (currentPage == .myMoodChannels && waterfallTimer != nil)
         waterfallTimer?.invalidate()
         waterfallTimer = nil
         tapSlideResetTimer?.invalidate()
@@ -1872,6 +1897,9 @@ struct WalkmanE463View: View {
             withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
                 isWaterfallScrolling = false
             }
+        }
+        if wasHoldingMoodChannel {
+            syncMoodChannelPlaybackOnSwitch()
         }
     }
 
@@ -1915,11 +1943,14 @@ struct WalkmanE463View: View {
         listIndex = 0
         switch idx {
         case 0:
-            if musicManager.moodChannels.isEmpty {
-                musicManager.refreshAndAnalyzeMoodChannels()
-            }
-            moodChannelIndex = musicManager.activeMoodChannelKind?.rawValue ?? 0
+            musicManager.savePreMoodPlaybackSnapshot()
+            musicManager.ensureMoodChannelsReady()
+            moodChannelIndex = 0
             pageStack = [.homeGrid, .myMoodChannels]
+            // Rules 3 & 4: Entering MyMood Channels always starts playing the channel's song from the beginning
+            if let firstChannel = musicManager.moodChannels.first {
+                musicManager.playMoodChannel(firstChannel)
+            }
         case 1: pageStack = [.homeGrid, .albums]
         case 2: pageStack = [.homeGrid, .artists]
         case 3: pageStack = [.homeGrid, .playlists]
@@ -1933,7 +1964,10 @@ struct WalkmanE463View: View {
             }
         case 6: openOptionSubmenuDirectly(.color)
         case 7: openOptionSubmenuDirectly(.sleep)
-        case 8: pageStack = [.nowPlaying]
+        case 8:
+            // Rule 7: If returning from MyMood Channels, resume playing the last song from before entering MyMood
+            musicManager.restorePreMoodTrackAndPlayIfNeeded()
+            pageStack = [.nowPlaying]
         default: break
         }
     }

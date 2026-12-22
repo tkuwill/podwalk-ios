@@ -53,6 +53,14 @@ final class AppleMusicManager: ObservableObject {
     private var isFastSeeking: Bool = false
     private var cancellables = Set<AnyCancellable>()
 
+    private struct PreMoodPlaybackSnapshot {
+        let queue: [PodTrack]
+        let index: Int
+        let time: TimeInterval
+    }
+    private var preMoodSnapshot: PreMoodPlaybackSnapshot? = nil
+    private var pendingRestorePreMoodOnNowPlaying: Bool = false
+
     init() {
         configureAudioSession()
         refreshAuthorizationStatus()
@@ -330,7 +338,72 @@ final class AppleMusicManager: ObservableObject {
         }
     }
 
-    // MARK: - MyMood Channels Refresh & Playback
+    // MARK: - MyMood Channels Refresh, State Snapshot & Playback
+
+    func ensureMoodChannelsReady() {
+        if moodChannels.isEmpty {
+            let source = songs.isEmpty ? DemoCatalog.tracks : songs
+            moodChannels = MyMoodEngine.analyze(songs: source)
+        }
+    }
+
+    func savePreMoodPlaybackSnapshot() {
+        // If re-entering MyMood straight from HOME without resuming normal playback, keep the original pre-MyMood track!
+        if pendingRestorePreMoodOnNowPlaying && preMoodSnapshot != nil {
+            pendingRestorePreMoodOnNowPlaying = false
+            return
+        }
+        if let track = currentTrack {
+            let queue = currentQueue.isEmpty ? (songs.isEmpty ? [track] : songs) : currentQueue
+            let matchedIdx = queue.firstIndex(where: { $0.id == track.id })
+                ?? max(0, min(currentQueueIndex, max(0, queue.count - 1)))
+            preMoodSnapshot = PreMoodPlaybackSnapshot(queue: queue, index: matchedIdx, time: currentTime)
+        } else {
+            preMoodSnapshot = nil
+        }
+        pendingRestorePreMoodOnNowPlaying = false
+    }
+
+    func exitMoodChannelsToHome() {
+        if isPlaying {
+            pausePlayback()
+        }
+        activeMoodChannelKind = nil
+        if preMoodSnapshot != nil {
+            pendingRestorePreMoodOnNowPlaying = true
+        }
+    }
+
+    func restorePreMoodTrackAndPlayIfNeeded() {
+        guard pendingRestorePreMoodOnNowPlaying, let snap = preMoodSnapshot else { return }
+        pendingRestorePreMoodOnNowPlaying = false
+        preMoodSnapshot = nil
+        guard !snap.queue.isEmpty else { return }
+
+        let safeIdx = max(0, min(snap.index, snap.queue.count - 1))
+        play(tracks: snap.queue, startingAt: safeIdx)
+
+        let targetTime = snap.time
+        if targetTime > 1.0 && targetTime < max(0, snap.queue[safeIdx].duration - 2.0) {
+            seek(to: targetTime)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
+                guard let self, self.isPlaying else { return }
+                if abs(self.currentTime - targetTime) > 1.5 {
+                    self.seek(to: targetTime)
+                }
+            }
+        }
+    }
+
+    func pausePlayback() {
+        if isDemoMode {
+            isPlaying = false
+            demoSynth.pause()
+            return
+        }
+        player.pause()
+        isPlaying = false
+    }
 
     func refreshAndAnalyzeMoodChannels() {
         guard !isAnalyzingMoodChannels else { return }
@@ -372,6 +445,7 @@ final class AppleMusicManager: ObservableObject {
 
     func playMoodChannel(_ channel: MyMoodChannel) {
         guard !channel.tracks.isEmpty else { return }
+        pendingRestorePreMoodOnNowPlaying = false
         activeMoodChannelKind = channel.kind
         let queue = (channel.kind == .allShuffle) ? channel.tracks.shuffled() : channel.tracks
         play(tracks: queue, startingAt: 0)
@@ -382,6 +456,7 @@ final class AppleMusicManager: ObservableObject {
     func play(tracks: [PodTrack], startingAt index: Int = 0) {
         guard !tracks.isEmpty else { return }
         let safeIndex = max(0, min(index, tracks.count - 1))
+        pendingRestorePreMoodOnNowPlaying = false
         shouldRestartFromBeginning = false
         isFastSeeking = false
 
