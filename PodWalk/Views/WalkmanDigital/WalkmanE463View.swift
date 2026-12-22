@@ -118,6 +118,10 @@ struct WalkmanE463View: View {
     @State private var fastSeekTimer: Timer? = nil
     @State private var fastSeekTickCount: Int = 0
 
+    // Toast hint when user tries switching player modes while inside MyMood Channels
+    @State private var showModeLockedToast: Bool = false
+    @State private var modeLockedToastWorkItem: DispatchWorkItem? = nil
+
     private var lang: AppLanguage { settings.language }
 
     private var currentPage: E463ScreenPage {
@@ -290,9 +294,65 @@ struct WalkmanE463View: View {
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
+
+            if showModeLockedToast {
+                VStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(Color(hex: 0xFACC15))
+                        Text(L10n.t(.myMoodModeSwitchLocked, lang))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color(hex: 0x10131A).opacity(0.94))
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(Color(hex: 0xFACC15).opacity(0.55), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.45), radius: 10, x: 0, y: 4)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 52)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
         .onDisappear {
             stopAllHoldTimers()
+            modeLockedToastWorkItem?.cancel()
+            modeLockedToastWorkItem = nil
+        }
+    }
+
+    private func triggerModeLockedHint() {
+        HapticManager.shared.lockedBump(haptics: settings.hapticsEnabled)
+        modeLockedToastWorkItem?.cancel()
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            showModeLockedToast = true
+        }
+        let work = DispatchWorkItem {
+            withAnimation(.easeOut(duration: 0.22)) {
+                showModeLockedToast = false
+            }
+        }
+        modeLockedToastWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2, execute: work)
+    }
+
+    private func dismissModeLockedHint() {
+        modeLockedToastWorkItem?.cancel()
+        modeLockedToastWorkItem = nil
+        if showModeLockedToast {
+            withAnimation(.easeOut(duration: 0.16)) {
+                showModeLockedToast = false
+            }
         }
     }
 
@@ -300,7 +360,12 @@ struct WalkmanE463View: View {
 
     private var topUtilityBar: some View {
         HStack(spacing: 8) {
-            ModeSwitcherPill(settings: settings, isLightSurface: false)
+            ModeSwitcherPill(
+                settings: settings,
+                isLightSurface: false,
+                isLocked: currentPage == .myMoodChannels,
+                onLockedTap: triggerModeLockedHint
+            )
 
             Spacer(minLength: 4)
 
@@ -1452,6 +1517,7 @@ struct WalkmanE463View: View {
             return
         }
         if currentPage == .myMoodChannels {
+            dismissModeLockedHint()
             musicManager.exitMoodChannelsToHome()
             pageStack = [.homeGrid]
             return

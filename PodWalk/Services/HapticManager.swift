@@ -9,6 +9,7 @@ final class HapticManager {
     private let lightImpact = UIImpactFeedbackGenerator(style: .light)
     private let mediumImpact = UIImpactFeedbackGenerator(style: .medium)
     private let rigidImpact = UIImpactFeedbackGenerator(style: .rigid)
+    private let notificationGenerator = UINotificationFeedbackGenerator()
 
     private init() {
         prepareAll()
@@ -19,6 +20,7 @@ final class HapticManager {
         lightImpact.prepare()
         mediumImpact.prepare()
         rigidImpact.prepare()
+        notificationGenerator.prepare()
     }
 
     /// Classic iPod Click Wheel tick: crisp Taptic click + optional subtle acoustic click
@@ -60,5 +62,12 @@ final class HapticManager {
         guard haptics else { return }
         mediumImpact.impactOccurred()
         mediumImpact.prepare()
+    }
+
+    /// Subtle warning feedback when mode switching is locked (e.g. inside MyMood Channels)
+    func lockedBump(haptics: Bool) {
+        guard haptics else { return }
+        notificationGenerator.notificationOccurred(.warning)
+        notificationGenerator.prepare()
     }
 }

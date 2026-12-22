@@ -163,6 +163,7 @@ enum L10nKey: String {
     case moodEmotional
     case moodDance
     case moodExtreme
+    case myMoodModeSwitchLocked
 
     // PW-463 OPTION Hierarchical Menu
     case optionTitle
@@ -790,6 +791,16 @@ enum L10n {
         .permStatusRestricted: [
             .zhHant: "此裝置限制存取媒體資料庫", .en: "Media Library Access Restricted", .ja: "アクセスが制限されています", .ko: "미디어 보관함 접근 제한됨",
             .fr: "Accès restreint", .de: "Zugriff eingeschränkt", .ru: "Доступ ограничен", .es: "Acceso restringido"
+        ],
+        .myMoodModeSwitchLocked: [
+            .zhHant: "請先按 BACK 退出「我的心情」再切換模式",
+            .en: "Press BACK to exit MyMood before switching modes",
+            .ja: "モード切替には BACK でマイムードを終了してください",
+            .ko: "모드를 전환하려면 BACK으로 마이 무드를 종료하세요",
+            .fr: "Appuyez sur BACK pour quitter MyMood avant de changer",
+            .de: "Drücke BACK, um MyMood vor dem Wechsel zu verlassen",
+            .ru: "Нажмите BACK для выхода из MyMood перед сменой режима",
+            .es: "Pulsa BACK para salir de MyMood antes de cambiar de modo"
         ]
     ]
 }
