@@ -31,6 +31,7 @@ final class AppleMusicManager: ObservableObject {
     @Published var repeatOption: RepeatOption = .none
     @Published var currentQueueCount: Int = 0
     @Published var currentQueueIndex: Int = 0
+    @Published var currentQueue: [PodTrack] = []
 
     // Sleep timer (minutes remaining, nil = off)
     @Published var sleepTimerMinutes: Int? = nil
@@ -41,6 +42,8 @@ final class AppleMusicManager: ObservableObject {
     private var sleepTimer: Timer?
     private var demoQueue: [PodTrack] = DemoCatalog.tracks
     private var demoIndex: Int = 0
+    private var shouldRestartFromBeginning: Bool = false
+    private var isFastSeeking: Bool = false
     private var cancellables = Set<AnyCancellable>()
 
     init() {
@@ -102,6 +105,8 @@ final class AppleMusicManager: ObservableObject {
     }
 
     private func tickProgress() {
+        if isFastSeeking { return }
+
         if isDemoMode {
             guard isPlaying, let track = currentTrack else { return }
             currentTime += 0.5
@@ -185,6 +190,7 @@ final class AppleMusicManager: ObservableObject {
         let demo = DemoCatalog.tracks
         songs = demo
         demoQueue = demo
+        currentQueue = demo
         currentQueueCount = demo.count
 
         let albumGroups = Dictionary(grouping: demo, by: { $0.album })
@@ -282,6 +288,10 @@ final class AppleMusicManager: ObservableObject {
                     self.albums = loadedAlbums
                     self.artists = loadedArtists
                     self.playlists = loadedPlaylists
+                    if self.currentQueue.isEmpty {
+                        self.currentQueue = loadedSongs
+                        self.currentQueueCount = loadedSongs.count
+                    }
                     self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲、\(loadedPlaylists.count) 個歌單"
                     self.syncNowPlayingFromSystem()
                     self.syncPlaybackStateFromSystem()
@@ -295,11 +305,14 @@ final class AppleMusicManager: ObservableObject {
     func play(tracks: [PodTrack], startingAt index: Int = 0) {
         guard !tracks.isEmpty else { return }
         let safeIndex = max(0, min(index, tracks.count - 1))
+        shouldRestartFromBeginning = false
+        isFastSeeking = false
 
         if isDemoMode || tracks[safeIndex].mediaItem == nil {
             isDemoMode = true
             demoQueue = tracks
             demoIndex = safeIndex
+            currentQueue = tracks
             currentTrack = tracks[safeIndex]
             duration = tracks[safeIndex].duration
             currentTime = 0
@@ -322,8 +335,10 @@ final class AppleMusicManager: ObservableObject {
         player.shuffleMode = shuffleOption.mpMode
         player.repeatMode = repeatOption.mpMode
         player.prepareToPlay()
+        player.currentPlaybackTime = 0
         player.play()
 
+        currentQueue = tracks
         currentTrack = tracks[safeIndex]
         duration = tracks[safeIndex].duration
         currentTime = 0
@@ -341,6 +356,10 @@ final class AppleMusicManager: ObservableObject {
             }
             isPlaying.toggle()
             if isPlaying, let track = currentTrack {
+                if shouldRestartFromBeginning {
+                    shouldRestartFromBeginning = false
+                    currentTime = 0
+                }
                 demoSynth.play(trackIndex: demoSeed(for: track, fallback: demoIndex), atTime: currentTime)
             } else {
                 demoSynth.pause()
@@ -357,24 +376,47 @@ final class AppleMusicManager: ObservableObject {
             player.pause()
             isPlaying = false
         } else {
-            player.play()
-            isPlaying = true
+            if shouldRestartFromBeginning {
+                shouldRestartFromBeginning = false
+                currentTime = 0
+                player.currentPlaybackTime = 0
+                player.play()
+                player.currentPlaybackTime = 0
+                isPlaying = true
+                // Guard against Apple Music daemon restoring a stale timestamp right after play() starts
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
+                    guard let self, self.isPlaying, !self.isDemoMode else { return }
+                    if self.player.currentPlaybackTime > 1.2 {
+                        self.player.currentPlaybackTime = 0
+                        self.currentTime = 0
+                    }
+                }
+            } else {
+                player.play()
+                isPlaying = true
+            }
         }
     }
 
     func stop() {
+        shouldRestartFromBeginning = true
+        isFastSeeking = false
         if isDemoMode {
             isPlaying = false
             currentTime = 0
             demoSynth.stop()
             return
         }
-        player.stop()
+        // Pause + reset playhead to 0 while keeping current queue/item intact
+        player.pause()
+        player.currentPlaybackTime = 0
         isPlaying = false
         currentTime = 0
     }
 
     func nextTrack() {
+        shouldRestartFromBeginning = false
+        isFastSeeking = false
         if isDemoMode {
             guard !demoQueue.isEmpty else { return }
             if shuffleOption == .songs && demoQueue.count > 1 {
@@ -398,6 +440,8 @@ final class AppleMusicManager: ObservableObject {
     }
 
     func previousTrack() {
+        shouldRestartFromBeginning = false
+        isFastSeeking = false
         if isDemoMode {
             guard !demoQueue.isEmpty else { return }
             if currentTime > 3.0 {
@@ -428,7 +472,34 @@ final class AppleMusicManager: ObservableObject {
         }
     }
 
+    func beginFastSeek() {
+        isFastSeeking = true
+    }
+
+    func stepFastSeek(delta: TimeInterval) {
+        shouldRestartFromBeginning = false
+        let clamped = max(0, min(currentTime + delta, max(duration, 1)))
+        currentTime = clamped
+        if isDemoMode {
+            demoSynth.seek(to: clamped)
+        } else {
+            player.currentPlaybackTime = clamped
+        }
+    }
+
+    func endFastSeek() {
+        guard isFastSeeking else { return }
+        isFastSeeking = false
+        let target = currentTime
+        if isDemoMode {
+            demoSynth.seek(to: target)
+        } else {
+            player.currentPlaybackTime = target
+        }
+    }
+
     func seek(to time: TimeInterval) {
+        shouldRestartFromBeginning = false
         let clamped = max(0, min(time, max(duration, 1)))
         currentTime = clamped
         if isDemoMode {
@@ -493,12 +564,21 @@ final class AppleMusicManager: ObservableObject {
     private func syncNowPlayingFromSystem() {
         guard !isDemoMode else { return }
         guard let item = player.nowPlayingItem else { return }
-        currentTrack = PodTrack(mediaItem: item)
+        let track = PodTrack(mediaItem: item)
+        currentTrack = track
         duration = item.playbackDuration
-        let t = player.currentPlaybackTime
-        currentTime = (t.isFinite && t >= 0) ? t : 0
+        if !shouldRestartFromBeginning && !isFastSeeking {
+            let t = player.currentPlaybackTime
+            currentTime = (t.isFinite && t >= 0) ? t : 0
+        }
         let idx = player.indexOfNowPlayingItem
-        currentQueueIndex = (idx == NSNotFound) ? 0 : idx
+        if idx != NSNotFound {
+            currentQueueIndex = idx
+        } else if let foundIdx = currentQueue.firstIndex(where: { $0.id == track.id }) {
+            currentQueueIndex = foundIdx
+        } else {
+            currentQueueIndex = 0
+        }
     }
 
     private func syncPlaybackStateFromSystem() {

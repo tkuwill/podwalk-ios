@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Authentic Sony Walkman NWZ-E463 lower control deck:
 /// Flanking BACK/HOME and OPTION keys + metallic 5-way circular directional ring + raised silver center PLAY/OK button.
+/// Supports distinct short-tap vs. press-and-hold (long press) on all 4 directional buttons.
 struct WalkmanE463PadView: View {
     let color: WalkmanE463Color
     let haptics: Bool
@@ -16,7 +17,18 @@ struct WalkmanE463PadView: View {
     let onRight: () -> Void
     let onCenter: () -> Void
 
+    var onUpLongPressStart: (() -> Void)? = nil
+    var onUpLongPressEnd: (() -> Void)? = nil
+    var onDownLongPressStart: (() -> Void)? = nil
+    var onDownLongPressEnd: (() -> Void)? = nil
+    var onLeftLongPressStart: (() -> Void)? = nil
+    var onLeftLongPressEnd: (() -> Void)? = nil
+    var onRightLongPressStart: (() -> Void)? = nil
+    var onRightLongPressEnd: (() -> Void)? = nil
+
     @State private var activeDirection: String? = nil
+    @State private var longPressTriggered: Bool = false
+    @State private var holdTimer: Timer? = nil
 
     private var centerSize: CGFloat {
         round(padDiameter * 0.40)
@@ -62,20 +74,44 @@ struct WalkmanE463PadView: View {
                 }
                 .allowsHitTesting(false)
 
-                // Directional tap zones
+                // Directional tap + long-press zones
                 VStack {
-                    directionButton(id: "up", icon: "chevron.up", action: onUp)
+                    directionButton(
+                        id: "up",
+                        icon: "chevron.up",
+                        onTap: onUp,
+                        onLongStart: onUpLongPressStart,
+                        onLongEnd: onUpLongPressEnd
+                    )
                     Spacer()
-                    directionButton(id: "down", icon: "chevron.down", action: onDown)
+                    directionButton(
+                        id: "down",
+                        icon: "chevron.down",
+                        onTap: onDown,
+                        onLongStart: onDownLongPressStart,
+                        onLongEnd: onDownLongPressEnd
+                    )
                 }
-                .frame(width: padDiameter * 0.44, height: padDiameter - 12)
+                .frame(width: padDiameter * 0.48, height: padDiameter - 8)
 
                 HStack {
-                    directionButton(id: "left", icon: "backward.fill", action: onLeft)
+                    directionButton(
+                        id: "left",
+                        icon: "backward.fill",
+                        onTap: onLeft,
+                        onLongStart: onLeftLongPressStart,
+                        onLongEnd: onLeftLongPressEnd
+                    )
                     Spacer()
-                    directionButton(id: "right", icon: "forward.fill", action: onRight)
+                    directionButton(
+                        id: "right",
+                        icon: "forward.fill",
+                        onTap: onRight,
+                        onLongStart: onRightLongPressStart,
+                        onLongEnd: onRightLongPressEnd
+                    )
                 }
-                .frame(width: padDiameter - 12, height: padDiameter * 0.44)
+                .frame(width: padDiameter - 8, height: padDiameter * 0.48)
 
                 // Raised brushed-silver circular PLAY / PAUSE / OK center button
                 Button {
@@ -118,27 +154,82 @@ struct WalkmanE463PadView: View {
             }
             .frame(width: padDiameter + 10, height: padDiameter + 10)
         }
+        .onDisappear {
+            cancelActiveHold()
+        }
     }
 
-    private func directionButton(id: String, icon: String, action: @escaping () -> Void) -> some View {
+    private func directionButton(
+        id: String,
+        icon: String,
+        onTap: @escaping () -> Void,
+        onLongStart: (() -> Void)?,
+        onLongEnd: (() -> Void)?
+    ) -> some View {
         let isActive = (activeDirection == id)
-        return Button {
-            HapticManager.shared.ipodButtonPress(haptics: haptics, sound: sound)
-            action()
-        } label: {
-            Image(systemName: icon)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundColor(.white.opacity(isActive ? 1.0 : 0.88))
-                .frame(width: 48, height: 42)
-                .contentShape(Rectangle())
-                .scaleEffect(isActive ? 0.9 : 1.0)
+        return Image(systemName: icon)
+            .font(.system(size: 13.5, weight: .bold))
+            .foregroundColor(.white.opacity(isActive ? 1.0 : 0.88))
+            .frame(width: 56, height: 50)
+            .background(
+                Circle()
+                    .fill(Color.white.opacity(isActive ? 0.16 : 0.0))
+                    .frame(width: 44, height: 44)
+            )
+            .contentShape(Rectangle())
+            .scaleEffect(isActive ? 0.90 : 1.0)
+            .animation(.easeOut(duration: 0.08), value: isActive)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard activeDirection != id else { return }
+                        // Begin press
+                        holdTimer?.invalidate()
+                        activeDirection = id
+                        longPressTriggered = false
+
+                        if let onLongStart {
+                            holdTimer = Timer.scheduledTimer(withTimeInterval: 0.30, repeats: false) { _ in
+                                Task { @MainActor in
+                                    guard activeDirection == id else { return }
+                                    longPressTriggered = true
+                                    HapticManager.shared.ipodButtonPress(haptics: haptics, sound: sound)
+                                    onLongStart()
+                                }
+                            }
+                        }
+                    }
+                    .onEnded { _ in
+                        holdTimer?.invalidate()
+                        holdTimer = nil
+                        let wasLong = longPressTriggered
+                        activeDirection = nil
+                        longPressTriggered = false
+
+                        if wasLong {
+                            onLongEnd?()
+                        } else {
+                            HapticManager.shared.ipodButtonPress(haptics: haptics, sound: sound)
+                            onTap()
+                        }
+                    }
+            )
+    }
+
+    private func cancelActiveHold() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        if longPressTriggered {
+            switch activeDirection {
+            case "up": onUpLongPressEnd?()
+            case "down": onDownLongPressEnd?()
+            case "left": onLeftLongPressEnd?()
+            case "right": onRightLongPressEnd?()
+            default: break
+            }
         }
-        .buttonStyle(.plain)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in activeDirection = id }
-                .onEnded { _ in activeDirection = nil }
-        )
+        activeDirection = nil
+        longPressTriggered = false
     }
 
     private func hardwareSideButton(title: String, subtitle: String, alignment: HorizontalAlignment, action: @escaping () -> Void) -> some View {

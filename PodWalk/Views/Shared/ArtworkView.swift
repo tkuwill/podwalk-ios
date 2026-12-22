@@ -1,4 +1,28 @@
 import SwiftUI
+import UIKit
+
+/// In-memory artwork image cache so fast waterfall cover scrolling stays 60fps across large libraries.
+private final class ArtworkImageCache {
+    static let shared = ArtworkImageCache()
+    private let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 180
+        return c
+    }()
+
+    func image(for track: PodTrack, size: CGFloat) -> UIImage? {
+        let bucket = Int((size / 16).rounded(.up) * 16)
+        let key = "\(track.id)-\(bucket)" as NSString
+        if let cached = cache.object(forKey: key) {
+            return cached
+        }
+        guard let loaded = track.loadArtwork(size: CGSize(width: CGFloat(bucket) * 2, height: CGFloat(bucket) * 2)) else {
+            return nil
+        }
+        cache.setObject(loaded, forKey: key)
+        return loaded
+    }
+}
 
 struct ArtworkView: View {
     let track: PodTrack?
@@ -7,7 +31,7 @@ struct ArtworkView: View {
 
     var body: some View {
         Group {
-            if let track, let image = track.loadArtwork(size: CGSize(width: size * 2, height: size * 2)) {
+            if let track, let image = ArtworkImageCache.shared.image(for: track, size: size) {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)

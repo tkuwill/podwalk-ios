@@ -2,6 +2,7 @@ import SwiftUI
 
 private enum E463ScreenPage: Equatable {
     case nowPlaying
+    case coverScroll
     case homeGrid
     case playlists
     case playlistTracks(PodPlaylist)
@@ -14,6 +15,7 @@ private enum E463ScreenPage: Equatable {
     var headerTitle: String {
         switch self {
         case .nowPlaying: return "Now Playing"
+        case .coverScroll: return "Cover Scroll"
         case .homeGrid: return "HOME"
         case .playlists: return "Playlists"
         case .playlistTracks(let p): return p.name
@@ -44,8 +46,27 @@ struct WalkmanE463View: View {
     @State private var listIndex: Int = 0
     @State private var showOptionOverlay: Bool = false
 
+    // Cover Scroll / Walkman Waterfall state
+    @State private var coverScrollIndex: Int = 0
+    @State private var isWaterfallScrolling: Bool = false
+    @State private var waterfallDirection: Int = 0
+    @State private var waterfallTimer: Timer? = nil
+    @State private var waterfallTickCount: Int = 0
+
+    // Left/Right Long-Press Fast Seek state
+    @State private var fastSeekDirection: Int = 0
+    @State private var fastSeekTimer: Timer? = nil
+    @State private var fastSeekTickCount: Int = 0
+
     private var currentPage: E463ScreenPage {
         pageStack.last ?? .nowPlaying
+    }
+
+    private var coverBrowseTracks: [PodTrack] {
+        if !musicManager.currentQueue.isEmpty {
+            return musicManager.currentQueue
+        }
+        return musicManager.songs
     }
 
     private let homeTiles: [E463GridTile] = [
@@ -118,7 +139,15 @@ struct WalkmanE463View: View {
                         onDown: handleDown,
                         onLeft: handleLeft,
                         onRight: handleRight,
-                        onCenter: handleCenter
+                        onCenter: handleCenter,
+                        onUpLongPressStart: { startVerticalHold(direction: -1) },
+                        onUpLongPressEnd: { stopVerticalHold() },
+                        onDownLongPressStart: { startVerticalHold(direction: 1) },
+                        onDownLongPressEnd: { stopVerticalHold() },
+                        onLeftLongPressStart: { startHorizontalHold(direction: -1) },
+                        onLeftLongPressEnd: { stopHorizontalHold() },
+                        onRightLongPressStart: { startHorizontalHold(direction: 1) },
+                        onRightLongPressEnd: { stopHorizontalHold() }
                     )
 
                     Spacer(minLength: 4)
@@ -144,6 +173,9 @@ struct WalkmanE463View: View {
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
+        }
+        .onDisappear {
+            stopAllHoldTimers()
         }
     }
 
@@ -193,6 +225,8 @@ struct WalkmanE463View: View {
                     switch currentPage {
                     case .nowPlaying:
                         nowPlayingScreen(isCompact: isCompact)
+                    case .coverScroll:
+                        coverScrollScreen(isCompact: isCompact)
                     case .homeGrid:
                         homeGridScreen(isCompact: isCompact)
                     default:
@@ -356,9 +390,19 @@ struct WalkmanE463View: View {
                         .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                         .foregroundColor(.white)
                     Spacer()
-                    Text("按 BACK 進主選單 · ▲▼ 快轉")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(.white.opacity(0.5))
+                    if fastSeekDirection < 0 {
+                        Text("◀◀ 快退中")
+                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                            .foregroundColor(highlightAccent)
+                    } else if fastSeekDirection > 0 {
+                        Text("快轉中 ▶▶")
+                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                            .foregroundColor(highlightAccent)
+                    } else {
+                        Text("▲▼ 瀏覽封面 · 長按 ◀▶ 快轉")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundColor(.white.opacity(0.55))
+                    }
                     Spacer()
                     Text(musicManager.duration.formattedMMSS)
                         .font(.system(size: 10.5, weight: .bold, design: .monospaced))
@@ -380,6 +424,169 @@ struct WalkmanE463View: View {
                 RoundedRectangle(cornerRadius: 2.5)
                     .stroke(Color.white.opacity(0.35), lineWidth: 0.7)
             )
+    }
+
+    // MARK: - 1B. Walkman Cover Scroll / Left-Tilted Waterfall Browser
+
+    private func coverScrollScreen(isCompact: Bool) -> some View {
+        let tracks = coverBrowseTracks
+        let count = tracks.count
+        let safeIdx = count > 0 ? max(0, min(coverScrollIndex, count - 1)) : 0
+        let selectedTrack = count > 0 ? tracks[safeIdx] : nil
+
+        let artSize: CGFloat = isCompact ? 86 : 104
+        let windowRadius = isWaterfallScrolling ? 5 : 3
+        let lowerBound = max(0, safeIdx - windowRadius)
+        let upperBound = count > 0 ? min(count - 1, safeIdx + windowRadius) : -1
+        let visibleIndices: [Int] = lowerBound <= upperBound ? Array(lowerBound...upperBound) : []
+
+        return Group {
+            if tracks.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "square.stack.fill")
+                        .font(.system(size: 24))
+                        .foregroundColor(.white.opacity(0.5))
+                    Text("目前沒有可瀏覽的專輯曲目")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.7))
+                }
+            } else {
+                HStack(spacing: isCompact ? 8 : 10) {
+                    // Left: Vertical Album Cover Stack (flat on tap, left-tilted waterfall on long press)
+                    ZStack {
+                        ForEach(visibleIndices, id: \.self) { idx in
+                            let offset = idx - safeIdx
+                            let absOffset = abs(offset)
+                            let isCenter = (offset == 0)
+
+                            let ySpacing: CGFloat = isWaterfallScrolling
+                                ? (isCompact ? 24 : 29)
+                                : (artSize * 0.88)
+                            let yOffset: CGFloat = CGFloat(offset) * ySpacing
+
+                            let xOffset: CGFloat = isWaterfallScrolling
+                                ? (-10.0 - CGFloat(absOffset) * 3.5)
+                                : 0.0
+
+                            let scale: CGFloat = {
+                                if isWaterfallScrolling {
+                                    return max(0.68, 0.96 - CGFloat(absOffset) * 0.055)
+                                } else {
+                                    if isCenter { return 1.0 }
+                                    if absOffset == 1 { return 0.72 }
+                                    if absOffset == 2 { return 0.54 }
+                                    return 0.42
+                                }
+                            }()
+
+                            let opacity: Double = {
+                                if isWaterfallScrolling {
+                                    return max(0.18, 1.0 - Double(absOffset) * 0.16)
+                                } else {
+                                    if isCenter { return 1.0 }
+                                    if absOffset == 1 { return 0.52 }
+                                    if absOffset == 2 { return 0.22 }
+                                    return 0.0
+                                }
+                            }()
+
+                            let tiltAngle: Double = isWaterfallScrolling ? -48.0 : 0.0
+
+                            ArtworkView(track: tracks[idx], size: artSize, cornerRadius: 5)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .stroke(
+                                            isCenter ? highlightAccent : Color.white.opacity(0.24),
+                                            lineWidth: isCenter ? 2.0 : 0.8
+                                        )
+                                )
+                                .shadow(
+                                    color: isCenter ? highlightAccent.opacity(0.45) : Color.black.opacity(0.55),
+                                    radius: isCenter ? 8 : 4,
+                                    x: isWaterfallScrolling ? 5 : 0,
+                                    y: 3
+                                )
+                                .scaleEffect(scale)
+                                .rotation3DEffect(
+                                    .degrees(tiltAngle),
+                                    axis: (x: 0, y: 1, z: 0),
+                                    anchor: .leading,
+                                    perspective: 0.48
+                                )
+                                .offset(x: xOffset, y: yOffset)
+                                .opacity(opacity)
+                                .zIndex(100.0 - Double(absOffset))
+                                .onTapGesture {
+                                    if isCenter {
+                                        playSelectedCoverAndExit()
+                                    } else {
+                                        withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                                            coverScrollIndex = idx
+                                        }
+                                        HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                    }
+                                }
+                        }
+                    }
+                    .frame(width: artSize + 24)
+                    .frame(maxHeight: .infinity)
+                    .clipped()
+                    .animation(.interactiveSpring(response: 0.22, dampingFraction: 0.84), value: coverScrollIndex)
+                    .animation(.spring(response: 0.34, dampingFraction: 0.80), value: isWaterfallScrolling)
+
+                    // Right: Highlighted Track & Album Metadata
+                    VStack(alignment: .leading, spacing: isCompact ? 4 : 6) {
+                        HStack(spacing: 6) {
+                            Text("\(safeIdx + 1) / \(count)")
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.78))
+
+                            if isWaterfallScrolling {
+                                Text(waterfallDirection < 0 ? "▲▲ FAST" : "▼▼ FAST")
+                                    .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                                    .foregroundColor(.black)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(highlightAccent)
+                                    .cornerRadius(3)
+                            }
+                        }
+
+                        Spacer(minLength: 2)
+
+                        Text(selectedTrack?.title ?? "未知歌曲")
+                            .font(.system(size: isCompact ? 14 : 15.5, weight: .bold))
+                            .foregroundColor(.white)
+                            .lineLimit(2)
+
+                        Text(selectedTrack?.artist ?? "")
+                            .font(.system(size: isCompact ? 11.5 : 12.5, weight: .semibold))
+                            .foregroundColor(highlightAccent)
+                            .lineLimit(1)
+
+                        Text(selectedTrack?.album ?? "")
+                            .font(.system(size: isCompact ? 10.5 : 11, weight: .regular))
+                            .foregroundColor(.white.opacity(0.68))
+                            .lineLimit(2)
+
+                        Spacer(minLength: 2)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("按中間 ▶ 立即播放")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundColor(.white.opacity(0.85))
+                            Text("單按 ▲▼ 直向 · 長按瀑布")
+                                .font(.system(size: 8.5, weight: .medium))
+                                .foregroundColor(.white.opacity(0.5))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, isCompact ? 8 : 12)
+                    .padding(.trailing, 10)
+                }
+                .padding(.leading, 8)
+            }
+        }
     }
 
     // MARK: - 2. Iconic 3x3 NWZ-E463 Home Grid
@@ -596,8 +803,15 @@ struct WalkmanE463View: View {
     // MARK: - 5-Way Hardware Navigation Logic
 
     private func handleBackOrHome() {
+        stopAllHoldTimers()
         if showOptionOverlay {
             withAnimation { showOptionOverlay = false }
+            return
+        }
+        if currentPage == .coverScroll {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                pageStack = [.nowPlaying]
+            }
             return
         }
         if currentPage == .nowPlaying {
@@ -619,7 +833,9 @@ struct WalkmanE463View: View {
     private func handleUp() {
         switch currentPage {
         case .nowPlaying:
-            musicManager.seekBy(delta: 10)
+            enterCoverScroll(initialStep: -1)
+        case .coverScroll:
+            stepCoverScroll(by: -1)
         case .homeGrid:
             gridIndex = (gridIndex - 3 + 9) % 9
         default:
@@ -632,7 +848,9 @@ struct WalkmanE463View: View {
     private func handleDown() {
         switch currentPage {
         case .nowPlaying:
-            musicManager.seekBy(delta: -10)
+            enterCoverScroll(initialStep: 1)
+        case .coverScroll:
+            stepCoverScroll(by: 1)
         case .homeGrid:
             gridIndex = (gridIndex + 3) % 9
         default:
@@ -646,6 +864,8 @@ struct WalkmanE463View: View {
         switch currentPage {
         case .nowPlaying:
             musicManager.previousTrack()
+        case .coverScroll:
+            jumpCoverAlbum(direction: -1)
         case .homeGrid:
             gridIndex = (gridIndex - 1 + 9) % 9
         default:
@@ -657,6 +877,8 @@ struct WalkmanE463View: View {
         switch currentPage {
         case .nowPlaying:
             musicManager.nextTrack()
+        case .coverScroll:
+            jumpCoverAlbum(direction: 1)
         case .homeGrid:
             gridIndex = (gridIndex + 1) % 9
         default:
@@ -665,6 +887,7 @@ struct WalkmanE463View: View {
     }
 
     private func handleCenter() {
+        stopAllHoldTimers()
         if showOptionOverlay {
             withAnimation { showOptionOverlay = false }
             return
@@ -672,11 +895,179 @@ struct WalkmanE463View: View {
         switch currentPage {
         case .nowPlaying:
             musicManager.togglePlayPause()
+        case .coverScroll:
+            playSelectedCoverAndExit()
         case .homeGrid:
             activateHomeTile(gridIndex)
         default:
             activateListItem(at: listIndex)
         }
+    }
+
+    // MARK: - Cover Scroll & Long-Press Helpers
+
+    private func syncedCurrentCoverIndex() -> Int {
+        let tracks = coverBrowseTracks
+        guard !tracks.isEmpty else { return 0 }
+        if let cur = musicManager.currentTrack,
+           let matched = tracks.firstIndex(where: { $0.id == cur.id }) {
+            return matched
+        }
+        return max(0, min(musicManager.currentQueueIndex, tracks.count - 1))
+    }
+
+    private func enterCoverScroll(initialStep: Int, waterfall: Bool = false) {
+        let tracks = coverBrowseTracks
+        guard !tracks.isEmpty else { return }
+        let baseIdx = syncedCurrentCoverIndex()
+        let targetIdx = (baseIdx + initialStep + tracks.count) % tracks.count
+        coverScrollIndex = targetIdx
+        withAnimation(.easeInOut(duration: 0.18)) {
+            pageStack = [.coverScroll]
+            if waterfall {
+                isWaterfallScrolling = true
+            }
+        }
+    }
+
+    private func stepCoverScroll(by delta: Int) {
+        let count = coverBrowseTracks.count
+        guard count > 0 else { return }
+        let next = (coverScrollIndex + delta + count) % count
+        coverScrollIndex = next
+    }
+
+    private func jumpCoverAlbum(direction: Int) {
+        let tracks = coverBrowseTracks
+        let count = tracks.count
+        guard count > 1 else { return }
+        let currentAlbum = tracks[max(0, min(coverScrollIndex, count - 1))].album
+        var cursor = coverScrollIndex
+        for _ in 0..<count {
+            cursor = (cursor + direction + count) % count
+            if tracks[cursor].album != currentAlbum {
+                coverScrollIndex = cursor
+                return
+            }
+        }
+        stepCoverScroll(by: direction)
+    }
+
+    private func playSelectedCoverAndExit() {
+        let tracks = coverBrowseTracks
+        guard !tracks.isEmpty else {
+            pageStack = [.nowPlaying]
+            return
+        }
+        let safeIdx = max(0, min(coverScrollIndex, tracks.count - 1))
+        musicManager.play(tracks: tracks, startingAt: safeIdx)
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isWaterfallScrolling = false
+            pageStack = [.nowPlaying]
+        }
+    }
+
+    private func startVerticalHold(direction: Int) {
+        stopVerticalHold()
+
+        switch currentPage {
+        case .nowPlaying:
+            guard !coverBrowseTracks.isEmpty else { return }
+            enterCoverScroll(initialStep: direction, waterfall: true)
+            startWaterfallTimer(direction: direction)
+
+        case .coverScroll:
+            guard !coverBrowseTracks.isEmpty else { return }
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                isWaterfallScrolling = true
+            }
+            stepCoverScroll(by: direction)
+            startWaterfallTimer(direction: direction)
+
+        case .homeGrid:
+            break
+
+        default:
+            // Continuous list scroll on long press
+            waterfallDirection = direction
+            waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.11, repeats: true) { _ in
+                Task { @MainActor in
+                    let count = currentListItems.count
+                    guard count > 0 else { return }
+                    let next = max(0, min(count - 1, listIndex + direction))
+                    if next != listIndex {
+                        listIndex = next
+                        HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                    }
+                }
+            }
+        }
+    }
+
+    private func startWaterfallTimer(direction: Int) {
+        waterfallDirection = direction
+        waterfallTickCount = 0
+        waterfallTimer?.invalidate()
+        waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.095, repeats: true) { _ in
+            Task { @MainActor in
+                guard isWaterfallScrolling else { return }
+                waterfallTickCount += 1
+                // Smoothly accelerate after 12 ticks for huge libraries (1,000+ songs)
+                let step = waterfallTickCount > 24 ? 3 : (waterfallTickCount > 12 ? 2 : 1)
+                stepCoverScroll(by: direction * step)
+                if waterfallTickCount % 2 == 0 {
+                    HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                }
+            }
+        }
+    }
+
+    private func stopVerticalHold() {
+        waterfallTimer?.invalidate()
+        waterfallTimer = nil
+        waterfallDirection = 0
+        waterfallTickCount = 0
+        if isWaterfallScrolling {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
+                isWaterfallScrolling = false
+            }
+        }
+    }
+
+    private func startHorizontalHold(direction: Int) {
+        guard currentPage == .nowPlaying else { return }
+        stopHorizontalHold()
+        fastSeekDirection = direction
+        fastSeekTickCount = 0
+        musicManager.beginFastSeek()
+        musicManager.stepFastSeek(delta: Double(direction) * 4.0)
+
+        fastSeekTimer = Timer.scheduledTimer(withTimeInterval: 0.14, repeats: true) { _ in
+            Task { @MainActor in
+                guard fastSeekDirection == direction else { return }
+                fastSeekTickCount += 1
+                let delta = fastSeekTickCount > 10 ? 8.0 : 4.0
+                musicManager.stepFastSeek(delta: Double(direction) * delta)
+                if fastSeekTickCount % 2 == 0 {
+                    HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                }
+            }
+        }
+    }
+
+    private func stopHorizontalHold() {
+        fastSeekTimer?.invalidate()
+        fastSeekTimer = nil
+        if fastSeekDirection != 0 {
+            fastSeekDirection = 0
+            fastSeekTickCount = 0
+            musicManager.endFastSeek()
+        }
+    }
+
+    private func stopAllHoldTimers() {
+        stopVerticalHold()
+        stopHorizontalHold()
     }
 
     private func activateHomeTile(_ idx: Int) {
