@@ -94,11 +94,11 @@ struct PermissionOnboardingView: View {
             .navigationTitle("資料庫設定")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { dismiss() }
                 }
             }
-            .onChange(of: musicManager.authState) { _, newValue in
+            .onChange(of: musicManager.authState) { newValue in
                 if newValue == .authorized && !musicManager.isDemoMode && !musicManager.songs.isEmpty {
                     dismiss()
                 }

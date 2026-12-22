@@ -64,7 +64,7 @@ jobs:
       - name: Upload PodWalk.ipa Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PodWalk-iOS18-IPA
+          name: PodWalk-iOS-IPA
           path: |
             PodWalk.ipa
             retro-music-ios/PodWalk.ipa

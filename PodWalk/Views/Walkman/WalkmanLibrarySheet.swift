@@ -115,7 +115,7 @@ struct WalkmanLibrarySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "搜尋歌曲、專輯、藝人或歌單")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("關閉") { dismiss() }
                 }
             }

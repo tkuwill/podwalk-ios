@@ -21,6 +21,7 @@ struct ModeSwitcherPill: View {
                         Text(mode.shortLabel)
                             .font(.system(size: 11, weight: .bold))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .foregroundColor(
                         isSelected

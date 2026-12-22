@@ -1,8 +1,81 @@
-# PodWalk — 三模式復古隨身聽 Apple Music 播放器（iOS 18+）
+# PodWalk — Tri-Mode Retro Music Player for iOS
 
-專為 **iPhone 16e（6.1 吋 `390 × 844 pt`）** 與 **iOS 18+** 打造的懷舊多模式隨身聽 App，透過 iOS 原生 `MediaPlayer` 框架串接您的 Apple Music 資料庫（支援無損音質、杜比全景聲、背景播放、鎖定畫面控制與 AirPods 操作），**免費 Apple ID 透過 SideStore / Sideloadly 側載即可使用**。
+<p align="center">
+  <a href="#english">English</a> • <a href="#繁體中文">繁體中文</a>
+</p>
 
-## 三大復古模式（頂部一鍵切換）
+---
+
+<a id="english"></a>
+
+## English
+
+**PodWalk** is a free, open-source, tri-mode retro portable music player for **iOS 16.0+**, designed to adapt across **all modern iPhone screen sizes** — from compact 4.7" screens (iPhone SE 2nd/3rd gen) to 6.1" standard models and 6.7"–6.9" Plus / Pro Max displays.
+
+It connects directly to your Apple Music library via iOS's native `MediaPlayer` framework (supporting Lossless audio, Dolby Atmos, background playback, Lock Screen controls, and AirPods), and can be sideloaded with a **free Apple ID** via **Sideloadly** or **SideStore** — no Mac or paid developer account required.
+
+### Compatibility
+
+| Requirement | Supported |
+| :--- | :--- |
+| **iOS Version** | **iOS 16.0 or later** (iOS 16 / 17 / 18+) |
+| **iPhone Screen Sizes** | Responsive layout for **4.7" (iPhone SE 2nd/3rd gen)**, **5.4" (mini)**, **6.1" (standard / 16e)**, and **6.7"–6.9" (Plus / Pro Max)** |
+| **Unsupported Legacy Devices** | Devices stuck on iOS 15 or older (e.g., iPhone 6 on iOS 12) are not supported, as PodWalk is built with modern SwiftUI (`iOS 16+`). |
+
+### Three Retro Modes (One-Tap Top Switcher)
+
+1. **Classic Wheel**
+   - Split-screen classic LCD menu with album artwork preview and Now Playing scrub mode.
+   - High-precision polar-coordinate touch wheel (`atan2`) with dead-zone protection, Taptic Engine tick feedback, and optional classic click sounds.
+   - Three chassis finishes: **Classic Silver**, **Obsidian Black**, and **Black/Red Edition**.
+2. **Cassette Deck**
+   - Realistic dual-reel animated cassette: left and right magnetic tape rolls dynamically shift size with playback progress.
+   - Backlit digital LCD readout with tactile mechanical deck buttons (`REW`, `PLAY/PAUSE`, `FF`, `STOP`, `Library`) and heavy haptic feedback.
+   - Three deck styles: **1979 Classic Blue/Silver**, **Gunmetal Titanium**, and **Amber Nightglow**.
+3. **Digital PW-463**
+   - Anodized metallic body (**Deep Blue**, **Obsidian Black**, **Crimson Red**) with a high-contrast glossy dark display.
+   - **3×3 Home Grid menu**, **12-band live spectrum visualizer**, flanking `BACK / HOME` and `OPTION` keys, 5-way metallic directional ring, and raised silver play/confirm button.
+   - *Note: Because iOS does not allow third-party apps to intercept Apple Music audio streams, the on-screen EQ badge is a nostalgic visual indicator. To adjust real Apple Music EQ, go to iPhone **Settings → Apps → Music → EQ**.*
+
+### Smooth Performance & Built-In Demo Audio
+- **Non-blocking Async Loading**: Reads your Apple Music library on a background thread so even large libraries stay responsive.
+- **Built-In Lo-Fi Demo Mode**: Synthesizes warm retro electric-piano loops in real time using native `AVAudioEngine`, letting you test all buttons, wheels, and scrubbing immediately before granting Apple Music permission.
+
+### How to Build & Install via GitHub (No Mac Required)
+
+#### Step 1: Get `PodWalk.ipa` from GitHub Actions
+1. Fork or clone this repository and push to `main` or `master` (or open the **Actions** tab of this repo).
+2. Open the latest completed `Build PodWalk iOS IPA` workflow run.
+3. Download the **`PodWalk-iOS-IPA`** artifact and unzip it to get **`PodWalk.ipa`**.
+
+#### Step 2: Sideload to Your iPhone (Sideloadly or SideStore)
+- **Sideloadly (Recommended on Windows / macOS)**:
+  1. Connect your iPhone to your PC/Mac via USB and tap **Trust** on your iPhone.
+  2. Open [Sideloadly](https://sideloadly.io/), drag `PodWalk.ipa` into the window, sign in with your Apple ID, and click **Start**.
+  3. *(Optional Wireless Auto-Refresh)*: Enable **Show this iPhone when on Wi-Fi** in the **Apple Devices** app (or iTunes), and toggle on the **Automatic Refresh (`🔄`)** icon next to **Start** in Sideloadly so your app refreshes automatically over Wi-Fi / hotspot every 7 days.
+  4. On first install, enable **Settings → Privacy & Security → Developer Mode**, and trust your certificate under **Settings → General → VPN & Device Management**.
+- **SideStore (On-Device Refresh)**:
+  - If you already use [SideStore](https://sidestore.io/), download `PodWalk.ipa` directly on your iPhone and import it via **`+`** in SideStore. *(Avoid mixing Sideloadly and SideStore with the same free Apple ID, as signing on one revokes the other's certificate.)*
+
+---
+
+<a id="繁體中文"></a>
+
+## 繁體中文
+
+**PodWalk** 是一款免費開源的三模式復古隨身聽 App，支援 **iOS 16.0+** 與**全尺寸 iPhone 螢幕自適應**（從 4.7 吋 iPhone SE 第 2/3 代、mini、6.1 吋標準機型到 6.7–6.9 吋 Plus / Pro Max 皆可滿版順暢使用）。
+
+透過 iOS 原生 `MediaPlayer` 框架直接串接您的 Apple Music 資料庫（支援無損音質、杜比全景聲、背景播放、鎖定畫面控制與 AirPods 操作），**使用免費 Apple ID 透過 Sideloadly 或 SideStore 側載即可使用**，完全不需要 Mac 或付費開發者帳號。
+
+### 相容性說明
+
+| 項目 | 支援範圍 |
+| :--- | :--- |
+| **系統版本** | **iOS 16.0 以上**（iOS 16 / 17 / 18+） |
+| **支援機型尺寸** | 全尺寸動態適配：**4.7 吋（iPhone SE 第 2 / 3 代）**、**5.4 吋（mini）**、**6.1 吋（標準版 / 16e）**、**6.7–6.9 吋（Plus / Pro Max）** |
+| **不支援之舊機型** | 停留在 iOS 15 以下的舊裝置（例如最高僅支援至 iOS 12 的 iPhone 6）因系統不支援現代 SwiftUI 框架，無法安裝運行。 |
+
+### 三大復古模式（頂部一鍵切換）
 
 1. **Classic Wheel（轉盤機模式）**
    - 經典分層 LCD 螢幕（主選單左右分割封面預覽、正在播放進度拉動模式）。
@@ -17,32 +90,32 @@
    - 支援 **3×3 九宮格主選單**、**12 段動態頻譜條**、`BACK / HOME` 與 `OPTION` 雙側鍵、五向金屬圓盤與中央銀色播放鍵。
    - *註：因 iOS 系統不開放第三方 App 攔截 Apple Music 串流音訊，畫面上的 EQ 徽章僅為懷舊視覺顯示；如需調整 Apple Music 實際等化器，請至 iPhone「設定 → App → 音樂 → 等化器」。*
 
-## 防卡死與內建試聽引擎
+### 防卡死與內建試聽引擎
 - **非同步背景載入**：讀取 Apple Music 資料庫不阻塞主執行緒，大型曲庫依然流暢。
 - **內建 Lo-Fi 展示模式（Demo Mode）**：使用原生 `AVAudioEngine` 即時合成溫暖復古旋律，未授權或尚未加入歌曲前就能直接測試所有播放、暫停、切歌與拉動進度條功能。
 
+### 如何透過 GitHub 雲端編譯並安裝到 iPhone（免 Mac）
+
+#### 步驟 1：透過 GitHub Actions 取得 `PodWalk.ipa`
+1. 推送程式碼到 GitHub 倉庫（`main` 或 `master` 分支），或直接開啟本倉庫的 **Actions** 分頁。
+2. 點進最新一次完成的 `Build PodWalk iOS IPA` 執行紀錄。
+3. 在下方 **Artifacts** 下載 **`PodWalk-iOS-IPA`**，解壓縮取得 **`PodWalk.ipa`**。
+
+#### 步驟 2：側載至 iPhone（Sideloadly 或 SideStore）
+- **Sideloadly（Windows / macOS 推薦）**：
+  1. 用傳輸線連接 iPhone 與電腦並點選信任此電腦。
+  2. 開啟 [Sideloadly](https://sideloadly.io/)，拖入 `PodWalk.ipa`、登入 Apple ID 並按 **Start**（若覆蓋舊版卡住，請先解鎖手機刪除舊版後重試）。
+  3. *（選用：免插線自動 Wi-Fi 續簽）*：在 Windows 的「**Apple 裝置（Apple Devices）**」App（或 iTunes）中勾選「**在 Wi-Fi 網路上顯示此 iPhone**」，並在 Sideloadly 的 Start 左側開啟 **自動續簽（`🔄`）**，以後電腦與手機同 Wi-Fi 或連手機熱點即可自動續滿 7 天。
+  4. 初次安裝請至 iPhone **設定 → 隱私權與安全性 → 開發者模式** 開啟，並於 **設定 → 一般 → VPN 與裝置管理** 信任憑證。
+- **SideStore（手機端續簽）**：
+  - 若您已安裝 [SideStore](https://sidestore.io/)，可直接用手機下載 `PodWalk.ipa` 並點選 **`+`** 匯入安裝。*（請勿以同一個免費 Apple ID 同時混用 Sideloadly 與 SideStore，以免簽章憑證互相覆蓋。）*
+
 ---
 
-## 如何在 Windows 上免 Mac 雲端編譯並安裝到 iPhone 16e
+## License & Trademark Disclaimer / 開源授權與商標免責聲明
 
-### 步驟 1：透過 GitHub Actions 自動編譯 `.ipa`
-1. 推送程式碼到 GitHub 倉庫（`main` 或 `master` 分支）。
-2. 打開 GitHub 網頁的 **Actions** 分頁，等待 `Build PodWalk iOS IPA` 執行完成。
-3. 在該次執行的 **Artifacts** 下載 `PodWalk-iOS18-IPA`，解壓縮取得 `PodWalk.ipa`。
-
-### 步驟 2：側載至 iPhone 16e（SideStore 或 Sideloadly）
-- **SideStore（推薦無線續簽）**：直接在手機上匯入 `PodWalk.ipa` 安裝，每 7 天可於手機端無線續簽。
-- **Sideloadly（Windows USB-C）**：
-  1. 連接 iPhone 16e 與電腦並信任此電腦。
-  2. 開啟 [Sideloadly](https://sideloadly.io/)，拖入 `PodWalk.ipa`、輸入 Apple ID 並按 **Start**（若覆蓋舊版卡在 83%，請先解鎖手機刪除舊版後重試）。
-  3. 初次安裝請至 iPhone **設定 → 隱私權與安全性 → 開發者模式** 開啟，並於 **設定 → 一般 → VPN 與裝置管理** 信任憑證。
-
----
-
-## 開源授權與商標免責聲明（License & Trademark Disclaimer）
-
-- **開源授權**：本專案依據本倉庫內之 `LICENSE`（GPL-3.0）條款開源釋出。
-- **免責聲明（中文）**：
-  PodWalk 是一個非營利、獨立開發的開源復古音樂播放器致敬專案，與 Apple Inc.、Sony Corporation 或其關聯企業均無任何隸屬、贊助或背書關係。本專案僅透過 iOS 公開的官方 `MediaPlayer` / `AVFoundation` 框架播放使用者合法訂閱之個人媒體資料庫，不提供任何音樂下載、不繞過數位版權管理（DRM）亦不規避訂閱驗證。文中或技術討論提及之任何第三方品牌或產品名稱均屬其各自權利人所有。
+- **License**: Released under the **GPL-3.0** license (see [`LICENSE`](LICENSE)).
 - **Disclaimer (English)**:
   PodWalk is an independent, non-commercial, open-source retro music player tribute project. It is not affiliated with, endorsed by, sponsored by, or associated with Apple Inc., Sony Corporation, or any of their subsidiaries. This app strictly uses public Apple iOS frameworks (`MediaPlayer`, `AVFoundation`) to play media already authorized in the user's own library, does not download copyrighted content, and does not circumvent any DRM or subscription mechanisms. All third-party trademarks, product names, and logos mentioned for reference remain the property of their respective owners.
+- **免責聲明（中文）**：
+  PodWalk 是一個非營利、獨立開發的開源復古音樂播放器致敬專案，與 Apple Inc.、Sony Corporation 或其關聯企業均無任何隸屬、贊助或背書關係。本專案僅透過 iOS 公開的官方 `MediaPlayer` / `AVFoundation` 框架播放使用者合法訂閱之個人媒體資料庫，不提供任何音樂下載、不繞過數位版權管理（DRM）亦不規避訂閱驗證。文中或技術討論提及之任何第三方品牌或產品名稱均屬其各自權利人所有。

@@ -161,43 +161,48 @@ struct IPodScreenView: View {
     // MARK: - Split-Screen Root Menu (iPod Classic 6th/7th Gen signature)
 
     private var splitRootContent: some View {
-        HStack(spacing: 0) {
-            listScrollView
-                .frame(maxWidth: .infinity)
+        GeometryReader { geo in
+            let rightWidth = min(168, max(118, geo.size.width * 0.42))
+            let artSize = min(124, max(84, min(rightWidth - 28, geo.size.height * 0.48)))
 
-            Rectangle()
-                .fill(Color(hex: 0xD0D5DD))
-                .frame(width: 1)
+            HStack(spacing: 0) {
+                listScrollView
+                    .frame(maxWidth: .infinity)
 
-            // Right side artwork showcase
-            VStack(spacing: 8) {
-                Spacer()
-                let preview = musicManager.currentTrack ?? musicManager.songs.first
-                ArtworkView(track: preview, size: 112, cornerRadius: 5)
-                    .shadow(color: .black.opacity(0.28), radius: 6, x: 0, y: 4)
-                    .rotation3DEffect(.degrees(-10), axis: (x: 0, y: 1, z: 0))
+                Rectangle()
+                    .fill(Color(hex: 0xD0D5DD))
+                    .frame(width: 1)
 
-                if let track = preview {
-                    Text(track.title)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.black)
-                        .lineLimit(1)
-                    Text(track.artist)
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
+                // Right side artwork showcase
+                VStack(spacing: 6) {
+                    Spacer(minLength: 4)
+                    let preview = musicManager.currentTrack ?? musicManager.songs.first
+                    ArtworkView(track: preview, size: artSize, cornerRadius: 5)
+                        .shadow(color: .black.opacity(0.28), radius: 6, x: 0, y: 4)
+                        .rotation3DEffect(.degrees(-10), axis: (x: 0, y: 1, z: 0))
+
+                    if let track = preview {
+                        Text(track.title)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.black)
+                            .lineLimit(1)
+                        Text(track.artist)
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
                 }
-                Spacer()
-            }
-            .padding(.horizontal, 10)
-            .frame(width: 146)
-            .background(
-                LinearGradient(
-                    colors: [Color(hex: 0xF3F5F8), Color(hex: 0xE2E7EE)],
-                    startPoint: .top,
-                    endPoint: .bottom
+                .padding(.horizontal, 10)
+                .frame(width: rightWidth)
+                .background(
+                    LinearGradient(
+                        colors: [Color(hex: 0xF3F5F8), Color(hex: 0xE2E7EE)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -276,7 +281,7 @@ struct IPodScreenView: View {
                     }
                 }
             }
-            .onChange(of: selectedIndex) { _, newValue in
+            .onChange(of: selectedIndex) { newValue in
                 withAnimation(.easeOut(duration: 0.12)) {
                     proxy.scrollTo(newValue, anchor: .center)
                 }

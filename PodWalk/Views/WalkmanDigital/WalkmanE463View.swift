@@ -68,25 +68,28 @@ struct WalkmanE463View: View {
             GeometryReader { geo in
                 let availH = geo.size.height
                 let availW = geo.size.width
-                let screenH = min(332, max(230, availH * 0.44))
-                let padSize = min(226, min(availW - 86, max(168, (availH - screenH - 148) * 0.88)))
+                let isCompact = availH < 680
+                let horizontalPad: CGFloat = availW <= 375 ? 14 : 18
+                let screenH = min(352, max(206, availH * (isCompact ? 0.39 : 0.44)))
+                let padReserve: CGFloat = isCompact ? 156 : 168
+                let padSize = min(240, min(availW - 76, max(154, (availH - screenH - padReserve) * 0.88)))
 
                 VStack(spacing: 0) {
                     // Top Utility Bar (3-Mode Switcher + Apple Music status)
                     topUtilityBar
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                        .padding(.bottom, 10)
+                        .padding(.horizontal, horizontalPad)
+                        .padding(.top, isCompact ? 4 : 8)
+                        .padding(.bottom, isCompact ? 6 : 10)
 
                     // Glossy Black-Bezel NWZ-E463 Screen
-                    e463Screen
+                    e463Screen(isCompact: isCompact)
                         .frame(height: screenH)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, horizontalPad)
 
                     // Metallic "P." Retro Emblem below screen
                     HStack(spacing: 6) {
                         Text("P.")
-                            .font(.system(size: 16, weight: .black, design: .serif))
+                            .font(.system(size: isCompact ? 14 : 16, weight: .black, design: .serif))
                             .italic()
                             .foregroundColor(.white.opacity(0.9))
                         Text("PW-463")
@@ -94,10 +97,10 @@ struct WalkmanE463View: View {
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
                     }
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
+                    .padding(.top, isCompact ? 4 : 8)
+                    .padding(.bottom, isCompact ? 3 : 6)
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 2)
 
                     // Signature NWZ-E463 Lower Deck (BACK/OPTION + 5-way metallic pad)
                     WalkmanE463PadView(
@@ -118,9 +121,9 @@ struct WalkmanE463View: View {
                         onCenter: handleCenter
                     )
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 4)
 
-                    // Bottom Brushed Metallic WALKMAN Wordmark + Speaker Dots
+                    // Bottom Brushed Metallic PODWALK Wordmark + Speaker Dots
                     HStack(spacing: 10) {
                         HStack(spacing: 3) {
                             ForEach(0..<4, id: \.self) { _ in
@@ -137,7 +140,7 @@ struct WalkmanE463View: View {
                             }
                         }
                     }
-                    .padding(.bottom, 10)
+                    .padding(.bottom, isCompact ? 6 : 10)
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
@@ -173,7 +176,7 @@ struct WalkmanE463View: View {
 
     // MARK: - NWZ-E463 Glossy Screen Container
 
-    private var e463Screen: some View {
+    private func e463Screen(isCompact: Bool) -> some View {
         ZStack {
             // Deep Sony XMB-inspired glossy backdrop
             LinearGradient(
@@ -189,9 +192,9 @@ struct WalkmanE463View: View {
                 ZStack {
                     switch currentPage {
                     case .nowPlaying:
-                        nowPlayingScreen
+                        nowPlayingScreen(isCompact: isCompact)
                     case .homeGrid:
-                        homeGridScreen
+                        homeGridScreen(isCompact: isCompact)
                     default:
                         listScreen
                     }
@@ -269,9 +272,9 @@ struct WalkmanE463View: View {
 
     // MARK: - 1. Now Playing Screen (NWZ-E463 Signature)
 
-    private var nowPlayingScreen: some View {
-        VStack(spacing: 8) {
-            // Track number + Sony Clear Audio badges
+    private func nowPlayingScreen(isCompact: Bool) -> some View {
+        VStack(spacing: isCompact ? 5 : 8) {
+            // Track number + Audio badges
             HStack {
                 if musicManager.currentQueueCount > 0 {
                     Text("\(musicManager.currentQueueIndex + 1) / \(musicManager.currentQueueCount)")
@@ -285,11 +288,11 @@ struct WalkmanE463View: View {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.top, 8)
+            .padding(.top, isCompact ? 5 : 8)
 
             // Artwork + Title/Artist/Album
-            HStack(spacing: 12) {
-                ArtworkView(track: musicManager.currentTrack, size: 104, cornerRadius: 5)
+            HStack(spacing: isCompact ? 10 : 12) {
+                ArtworkView(track: musicManager.currentTrack, size: isCompact ? 84 : 104, cornerRadius: 5)
                     .overlay(
                         RoundedRectangle(cornerRadius: 5)
                             .stroke(Color.white.opacity(0.28), lineWidth: 1)
@@ -381,10 +384,10 @@ struct WalkmanE463View: View {
 
     // MARK: - 2. Iconic 3x3 NWZ-E463 Home Grid
 
-    private var homeGridScreen: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-        return VStack(spacing: 6) {
-            LazyVGrid(columns: columns, spacing: 8) {
+    private func homeGridScreen(isCompact: Bool) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: isCompact ? 6 : 8), count: 3)
+        return VStack(spacing: isCompact ? 4 : 6) {
+            LazyVGrid(columns: columns, spacing: isCompact ? 6 : 8) {
                 ForEach(homeTiles) { tile in
                     let isSelected = (tile.id == gridIndex)
                     Button {
@@ -392,17 +395,17 @@ struct WalkmanE463View: View {
                         HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                         activateHomeTile(tile.id)
                     } label: {
-                        VStack(spacing: 4) {
+                        VStack(spacing: isCompact ? 3 : 4) {
                             Image(systemName: tile.icon)
-                                .font(.system(size: 20, weight: .semibold))
+                                .font(.system(size: isCompact ? 17 : 20, weight: .semibold))
                                 .foregroundColor(isSelected ? .white : tile.tint)
                             Text(tile.title)
-                                .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
+                                .font(.system(size: isCompact ? 9.5 : 10.5, weight: isSelected ? .bold : .medium))
                                 .foregroundColor(.white)
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, isCompact ? 6 : 10)
                         .background(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(isSelected ? highlightAccent.opacity(0.38) : Color.white.opacity(0.07))
@@ -524,7 +527,7 @@ struct WalkmanE463View: View {
                         .padding(.vertical, 4)
                         .padding(.horizontal, 6)
                     }
-                    .onChange(of: listIndex) { _, newValue in
+                    .onChange(of: listIndex) { newValue in
                         withAnimation(.easeOut(duration: 0.12)) {
                             proxy.scrollTo(newValue, anchor: .center)
                         }

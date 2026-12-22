@@ -16,9 +16,11 @@ struct CassetteView: View {
 
     private func cassetteBody(reelAngle: Double) -> some View {
         let clampedProgress = max(0.0, min(1.0, progress))
-        // Keep maximum tape diameter <= 66 inside a 72x72 circular spool so it NEVER clips to a square
-        let leftTapeRadius: CGFloat = 19 + CGFloat(1.0 - clampedProgress) * 14
-        let rightTapeRadius: CGFloat = 19 + CGFloat(clampedProgress) * 14
+        let spoolScale = min(1.08, max(0.78, deckHeight / 212))
+        // Keep maximum tape diameter safely inside circular spool frame so it NEVER clips to a square
+        let leftTapeRadius: CGFloat = (19 + CGFloat(1.0 - clampedProgress) * 14) * spoolScale
+        let rightTapeRadius: CGFloat = (19 + CGFloat(clampedProgress) * 14) * spoolScale
+        let spoolBox: CGFloat = 72 * spoolScale
 
         return ZStack {
             // Outer cassette plastic shell
@@ -112,9 +114,9 @@ struct CassetteView: View {
                         .frame(width: 144, height: 12)
                         .opacity(0.65)
 
-                    HStack(spacing: 52) {
-                        tapeSpool(tapeRadius: leftTapeRadius, angle: -reelAngle)
-                        tapeSpool(tapeRadius: rightTapeRadius, angle: -reelAngle)
+                    HStack(spacing: 48 * spoolScale) {
+                        tapeSpool(tapeRadius: leftTapeRadius, angle: -reelAngle, boxSize: spoolBox, scale: spoolScale)
+                        tapeSpool(tapeRadius: rightTapeRadius, angle: -reelAngle, boxSize: spoolBox, scale: spoolScale)
                     }
 
                     // Center measurement scale ticks
@@ -148,7 +150,7 @@ struct CassetteView: View {
         .frame(height: deckHeight)
     }
 
-    private func tapeSpool(tapeRadius: CGFloat, angle: Double) -> some View {
+    private func tapeSpool(tapeRadius: CGFloat, angle: Double, boxSize: CGFloat, scale: CGFloat) -> some View {
         ZStack {
             // Magnetic tape roll (always a crisp circle)
             Circle()
@@ -156,7 +158,7 @@ struct CassetteView: View {
                     RadialGradient(
                         colors: [Color(hex: 0x2E1F1A), Color(hex: 0x52382E), Color(hex: 0x241713)],
                         center: .center,
-                        startRadius: 11,
+                        startRadius: 11 * scale,
                         endRadius: tapeRadius
                     )
                 )
@@ -169,24 +171,24 @@ struct CassetteView: View {
             // White hub ring
             Circle()
                 .fill(Color(hex: 0xECEFF3))
-                .frame(width: 28, height: 28)
+                .frame(width: 28 * scale, height: 28 * scale)
 
             // Inner cutout
             Circle()
                 .fill(Color(hex: 0x111317))
-                .frame(width: 15, height: 15)
+                .frame(width: 15 * scale, height: 15 * scale)
 
             // 6 gear teeth rotating
             ForEach(0..<6, id: \.self) { i in
                 Rectangle()
                     .fill(Color(hex: 0xECEFF3))
-                    .frame(width: 2.4, height: 4.5)
-                    .offset(y: -7.5)
+                    .frame(width: 2.4 * scale, height: 4.5 * scale)
+                    .offset(y: -7.5 * scale)
                     .rotationEffect(.degrees(Double(i) * 60))
             }
             .rotationEffect(.degrees(angle))
         }
-        .frame(width: 72, height: 72)
+        .frame(width: boxSize, height: boxSize)
     }
 
     private var screwDot: some View {

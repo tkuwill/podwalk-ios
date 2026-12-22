@@ -25,14 +25,15 @@ struct WalkmanView: View {
 
             GeometryReader { geo in
                 let availH = geo.size.height
-                let deckH = min(224, max(172, availH * 0.30))
-                let btnH = min(64, max(50, availH * 0.086))
+                let isCompact = availH < 680
+                let deckH = min(248, max(164, availH * (isCompact ? 0.28 : 0.30)))
+                let btnH = min(68, max(48, availH * 0.084))
 
-                VStack(spacing: availH > 700 ? 14 : 10) {
+                VStack(spacing: isCompact ? 8 : (availH > 720 ? 14 : 11)) {
                     // Top Utility Bar (always pinned safely at top)
                     topUtilityBar
-                        .padding(.horizontal, 18)
-                        .padding(.top, 8)
+                        .padding(.horizontal, geo.size.width <= 375 ? 14 : 18)
+                        .padding(.top, isCompact ? 4 : 8)
 
                     // Metallic Walkman Brand Plate
                     HStack(spacing: 8) {

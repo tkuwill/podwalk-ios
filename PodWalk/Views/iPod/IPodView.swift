@@ -25,15 +25,18 @@ struct IPodView: View {
             GeometryReader { geo in
                 let availH = geo.size.height
                 let availW = geo.size.width
-                let screenH = min(318, max(220, availH * 0.43))
-                let wheelSize = min(276, min(availW - 64, max(200, (availH - screenH - 76) * 0.88)))
+                let isCompact = availH < 680
+                let horizontalPad: CGFloat = availW <= 375 ? 14 : 18
+                let screenH = min(344, max(195, availH * (isCompact ? 0.40 : 0.43)))
+                let topReserve: CGFloat = isCompact ? 56 : 74
+                let wheelSize = min(290, min(availW - horizontalPad * 2 - 24, max(180, (availH - screenH - topReserve) * 0.88)))
 
                 VStack(spacing: 0) {
                     // Top bar pinned inside safe area
                     topUtilityBar
-                        .padding(.horizontal, 18)
-                        .padding(.top, 8)
-                        .padding(.bottom, 12)
+                        .padding(.horizontal, horizontalPad)
+                        .padding(.top, isCompact ? 4 : 8)
+                        .padding(.bottom, isCompact ? 8 : 12)
 
                     // Classic iPod LCD Screen
                     IPodScreenView(
@@ -49,9 +52,9 @@ struct IPodView: View {
                         }
                     )
                     .frame(height: screenH)
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, horizontalPad)
 
-                    Spacer(minLength: 14)
+                    Spacer(minLength: isCompact ? 8 : 14)
 
                     // Precision Click Wheel
                     ClickWheelView(
@@ -68,7 +71,7 @@ struct IPodView: View {
                         onPrevTap: { musicManager.previousTrack() }
                     )
 
-                    Spacer(minLength: 14)
+                    Spacer(minLength: isCompact ? 8 : 14)
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
