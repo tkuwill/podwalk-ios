@@ -106,6 +106,8 @@ struct PodTrack: Identifiable, Hashable {
     let title: String
     let artist: String
     let album: String
+    let genre: String
+    let bpm: Int
     let duration: TimeInterval
     let artworkImage: UIImage?
     let mediaItem: MPMediaItem?
@@ -124,6 +126,8 @@ struct PodTrack: Identifiable, Hashable {
         title: String,
         artist: String,
         album: String,
+        genre: String = "",
+        bpm: Int = 0,
         duration: TimeInterval,
         artworkImage: UIImage? = nil,
         mediaItem: MPMediaItem? = nil,
@@ -133,6 +137,8 @@ struct PodTrack: Identifiable, Hashable {
         self.title = title
         self.artist = artist
         self.album = album
+        self.genre = genre
+        self.bpm = bpm
         self.duration = duration
         self.artworkImage = artworkImage
         self.mediaItem = mediaItem
@@ -144,6 +150,8 @@ struct PodTrack: Identifiable, Hashable {
         self.title = mediaItem.title ?? "未知曲目"
         self.artist = mediaItem.artist ?? "未知藝人"
         self.album = mediaItem.albumTitle ?? "未知專輯"
+        self.genre = mediaItem.genre ?? ""
+        self.bpm = mediaItem.beatsPerMinute
         self.duration = mediaItem.playbackDuration
         self.artworkImage = nil
         self.mediaItem = mediaItem
@@ -190,14 +198,14 @@ struct PodPlaylist: Identifiable, Hashable {
 
 enum DemoCatalog {
     static let tracks: [PodTrack] = [
-        PodTrack(id: "demo-1", title: "Midnight Drive 1984", artist: "Tokyo Cassette Club", album: "Neon Expressway", duration: 238, accentHex: 0x2B59C3),
-        PodTrack(id: "demo-2", title: "Plastic Breeze", artist: "Haruka Sato", album: "Summer Side A", duration: 254, accentHex: 0xE63946),
-        PodTrack(id: "demo-3", title: "Spin Wheel Memories", artist: "Cupertino Acoustic", album: "1000 Songs", duration: 196, accentHex: 0x457B9D),
-        PodTrack(id: "demo-4", title: "Chrome Tape Type II", artist: "Analog FM", album: "Magnetic Dreams", duration: 271, accentHex: 0xF4A261),
-        PodTrack(id: "demo-5", title: "Rain on Shibuya Crossing", artist: "Tokyo Cassette Club", album: "Neon Expressway", duration: 215, accentHex: 0x2A9D8F),
-        PodTrack(id: "demo-6", title: "Sunday Morning Tape", artist: "Haruka Sato", album: "Summer Side A", duration: 203, accentHex: 0x6D597A),
-        PodTrack(id: "demo-7", title: "Pocket Symphony", artist: "Cupertino Acoustic", album: "1000 Songs", duration: 249, accentHex: 0x1D3557),
-        PodTrack(id: "demo-8", title: "Auto-Reverse Side B", artist: "Analog FM", album: "Magnetic Dreams", duration: 227, accentHex: 0xE76F51)
+        PodTrack(id: "demo-1", title: "Midnight Drive 1984", artist: "Tokyo Cassette Club", album: "Neon Expressway", genre: "Lounge", bpm: 94, duration: 238, accentHex: 0x2B59C3),
+        PodTrack(id: "demo-2", title: "Plastic Breeze", artist: "Haruka Sato", album: "Summer Side A", genre: "Pop", bpm: 118, duration: 254, accentHex: 0xE63946),
+        PodTrack(id: "demo-3", title: "Spin Wheel Memories", artist: "Cupertino Acoustic", album: "1000 Songs", genre: "Acoustic", bpm: 84, duration: 196, accentHex: 0x457B9D),
+        PodTrack(id: "demo-4", title: "Chrome Tape Type II", artist: "Analog FM", album: "Magnetic Dreams", genre: "Chill", bpm: 88, duration: 271, accentHex: 0xF4A261),
+        PodTrack(id: "demo-5", title: "Rain on Shibuya Crossing", artist: "Tokyo Cassette Club", album: "Neon Expressway", genre: "Ballad", bpm: 78, duration: 215, accentHex: 0x2A9D8F),
+        PodTrack(id: "demo-6", title: "Sunday Morning Tape", artist: "Haruka Sato", album: "Summer Side A", genre: "Easy Listening", bpm: 102, duration: 203, accentHex: 0x6D597A),
+        PodTrack(id: "demo-7", title: "Pocket Symphony", artist: "Cupertino Acoustic", album: "1000 Songs", genre: "Rock", bpm: 136, duration: 249, accentHex: 0x1D3557),
+        PodTrack(id: "demo-8", title: "Auto-Reverse Side B", artist: "Analog FM", album: "Magnetic Dreams", genre: "Dance", bpm: 126, duration: 227, accentHex: 0xE76F51)
     ]
 }
 

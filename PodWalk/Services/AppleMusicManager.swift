@@ -22,6 +22,9 @@ final class AppleMusicManager: ObservableObject {
     @Published var albums: [PodAlbum] = []
     @Published var artists: [PodArtist] = []
     @Published var playlists: [PodPlaylist] = []
+    @Published var moodChannels: [MyMoodChannel] = []
+    @Published var isAnalyzingMoodChannels: Bool = false
+    @Published var activeMoodChannelKind: MyMoodChannelKind? = nil
 
     @Published var currentTrack: PodTrack?
     @Published var isPlaying: Bool = false
@@ -231,6 +234,7 @@ final class AppleMusicManager: ObservableObject {
             PodPlaylist(id: "demo-pl-1", name: "深夜兜風精選 (Demo)", tracks: Array(demo.prefix(4))),
             PodPlaylist(id: "demo-pl-2", name: "經典卡帶合輯 (Demo)", tracks: Array(demo.suffix(4)))
         ]
+        moodChannels = MyMoodEngine.analyze(songs: demo)
 
         if currentTrack == nil || currentTrack?.mediaItem != nil {
             currentTrack = demo.first
@@ -298,6 +302,8 @@ final class AppleMusicManager: ObservableObject {
                 )
             }
 
+            let analyzedMoods = MyMoodEngine.analyze(songs: loadedSongs)
+
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isLoadingLibrary = false
@@ -312,6 +318,7 @@ final class AppleMusicManager: ObservableObject {
                     self.albums = loadedAlbums
                     self.artists = loadedArtists
                     self.playlists = loadedPlaylists
+                    self.moodChannels = analyzedMoods
                     if self.currentQueue.isEmpty {
                         self.currentQueue = loadedSongs
                         self.currentQueueCount = loadedSongs.count
@@ -321,6 +328,53 @@ final class AppleMusicManager: ObservableObject {
                 }
             }
         }
+    }
+
+    // MARK: - MyMood Channels Refresh & Playback
+
+    func refreshAndAnalyzeMoodChannels() {
+        guard !isAnalyzingMoodChannels else { return }
+        isAnalyzingMoodChannels = true
+        let startTime = Date()
+
+        if isDemoMode || authState != .authorized {
+            let sourceSongs = songs.isEmpty ? DemoCatalog.tracks : songs
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let analyzed = MyMoodEngine.analyze(songs: sourceSongs)
+                let delay = max(0, 0.75 - Date().timeIntervalSince(startTime))
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    guard let self else { return }
+                    self.moodChannels = analyzed
+                    self.isAnalyzingMoodChannels = false
+                }
+            }
+            return
+        }
+
+        // Re-query Apple Music library to pick up any newly downloaded songs, then re-analyze all 10 channels
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let songsQuery = MPMediaQuery.songs()
+            let loadedSongs = (songsQuery.items ?? []).map { PodTrack(mediaItem: $0) }
+            let analyzed = MyMoodEngine.analyze(songs: loadedSongs.isEmpty ? DemoCatalog.tracks : loadedSongs)
+            let delay = max(0, 0.85 - Date().timeIntervalSince(startTime))
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard let self else { return }
+                if !loadedSongs.isEmpty {
+                    self.songs = loadedSongs
+                    self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲、\(self.playlists.count) 個歌單"
+                }
+                self.moodChannels = analyzed
+                self.isAnalyzingMoodChannels = false
+            }
+        }
+    }
+
+    func playMoodChannel(_ channel: MyMoodChannel) {
+        guard !channel.tracks.isEmpty else { return }
+        activeMoodChannelKind = channel.kind
+        let queue = (channel.kind == .allShuffle) ? channel.tracks.shuffled() : channel.tracks
+        play(tracks: queue, startingAt: 0)
     }
 
     // MARK: - Playback Controls

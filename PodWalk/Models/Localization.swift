@@ -129,6 +129,7 @@ enum L10nKey: String {
     case tabSongs
 
     // PW-463 Home Grid & Screen
+    case e463HomeMyMood
     case e463HomeEQ
     case e463HomeColor
     case e463HomeSleep
@@ -142,6 +143,26 @@ enum L10nKey: String {
     case e463HomeFooterColor
     case e463HomeFooterSleep
     case e463ArtistDefaultHint
+
+    // MyMood Channels (10 channels + time-of-day variants + update)
+    case myMoodTitle
+    case myMoodUpdateChannels
+    case myMoodAnalyzing
+    case myMoodUpdated
+    case moodMorning
+    case moodDaytime
+    case moodEvening
+    case moodNight
+    case moodMidnight
+    case moodAllShuffle
+    case moodEnergetic
+    case moodRelax
+    case moodUpbeat
+    case moodMellow
+    case moodLounge
+    case moodEmotional
+    case moodDance
+    case moodExtreme
 
     // PW-463 OPTION Hierarchical Menu
     case optionTitle
@@ -492,6 +513,10 @@ enum L10n {
         ],
 
         // PW-463
+        .e463HomeMyMood: [
+            .zhHant: "我的心情", .en: "MyMood", .ja: "MyMood", .ko: "MyMood",
+            .fr: "MyMood", .de: "MyMood", .ru: "MyMood", .es: "MyMood"
+        ],
         .e463HomeEQ: [
             .zhHant: "等化器 EQ", .en: "Equalizer", .ja: "イコライザー", .ko: "이퀄라이저",
             .fr: "Égaliseur", .de: "Equalizer", .ru: "Эквалайзер", .es: "Ecualizador"
@@ -543,6 +568,80 @@ enum L10n {
         .e463ArtistDefaultHint: [
             .zhHant: "按 BACK 開啟九宮格選單", .en: "Press BACK for Home Grid", .ja: "BACKでホームメニュー", .ko: "BACK으로 홈 메뉴 열기",
             .fr: "BACK pour le menu principal", .de: "BACK für Hauptmenü", .ru: "BACK — главное меню", .es: "Pulsa BACK para el menú"
+        ],
+
+        // MyMood Channels
+        .myMoodTitle: [
+            .zhHant: "我的心情", .en: "MyMood Channels", .ja: "MyMood チャンネル", .ko: "MyMood 채널",
+            .fr: "Chaînes MyMood", .de: "MyMood-Kanäle", .ru: "Каналы MyMood", .es: "Canales MyMood"
+        ],
+        .myMoodUpdateChannels: [
+            .zhHant: "更新頻道", .en: "Update Channels", .ja: "チャンネルを更新", .ko: "채널 업데이트",
+            .fr: "Mettre à jour", .de: "Kanäle aktualisieren", .ru: "Обновить каналы", .es: "Actualizar canales"
+        ],
+        .myMoodAnalyzing: [
+            .zhHant: "正在分析曲庫並更新頻道...", .en: "Analyzing library & updating channels...", .ja: "ライブラリを解析して更新中...", .ko: "보관함 분석 및 채널 업데이트 중...",
+            .fr: "Analyse et mise à jour des chaînes...", .de: "Mediathek wird analysiert...", .ru: "Анализ и обновление каналов...", .es: "Analizando y actualizando canales..."
+        ],
+        .myMoodUpdated: [
+            .zhHant: "頻道已更新", .en: "Channels Updated", .ja: "チャンネルを更新しました", .ko: "채널 업데이트 완료",
+            .fr: "Chaînes mises à jour", .de: "Kanäle aktualisiert", .ru: "Каналы обновлены", .es: "Canales actualizados"
+        ],
+        .moodMorning: [
+            .zhHant: "上午", .en: "Morning", .ja: "モーニング", .ko: "아침",
+            .fr: "Matin", .de: "Morgen", .ru: "Утро", .es: "Mañana"
+        ],
+        .moodDaytime: [
+            .zhHant: "白天", .en: "Daytime", .ja: "デイタイム", .ko: "낮",
+            .fr: "Journée", .de: "Tag", .ru: "День", .es: "Día"
+        ],
+        .moodEvening: [
+            .zhHant: "傍晚", .en: "Evening", .ja: "イブニング", .ko: "저녁",
+            .fr: "Soirée", .de: "Abend", .ru: "Вечер", .es: "Atardecer"
+        ],
+        .moodNight: [
+            .zhHant: "夜晚", .en: "Night", .ja: "ナイト", .ko: "밤",
+            .fr: "Nuit", .de: "Nacht", .ru: "Ночь", .es: "Noche"
+        ],
+        .moodMidnight: [
+            .zhHant: "午夜", .en: "Midnight", .ja: "ミッドナイト", .ko: "심야",
+            .fr: "Minuit", .de: "Mitternacht", .ru: "Полночь", .es: "Medianoche"
+        ],
+        .moodAllShuffle: [
+            .zhHant: "所有歌曲隨機播放", .en: "All Songs Shuffle", .ja: "全曲シャッフル", .ko: "모든 노래 셔플",
+            .fr: "Tous les titres aléatoires", .de: "Alle Titel zufällig", .ru: "Все песни вперемешку", .es: "Todas en aleatorio"
+        ],
+        .moodEnergetic: [
+            .zhHant: "活力", .en: "Energetic", .ja: "エナジェティック", .ko: "활기찬",
+            .fr: "Énergique", .de: "Energisch", .ru: "Энергичный", .es: "Energético"
+        ],
+        .moodRelax: [
+            .zhHant: "休閒", .en: "Relax", .ja: "リラックス", .ko: "휴식",
+            .fr: "Détente", .de: "Entspannt", .ru: "Отдых", .es: "Relax"
+        ],
+        .moodUpbeat: [
+            .zhHant: "歡樂", .en: "Upbeat", .ja: "アップビート", .ko: "경쾌한",
+            .fr: "Joyeux", .de: "Fröhlich", .ru: "Бодрый", .es: "Alegre"
+        ],
+        .moodMellow: [
+            .zhHant: "輕柔", .en: "Mellow", .ja: "メロウ", .ko: "부드러운",
+            .fr: "Doux", .de: "Sanft", .ru: "Мягкий", .es: "Suave"
+        ],
+        .moodLounge: [
+            .zhHant: "沙發音樂", .en: "Lounge", .ja: "ラウンジ", .ko: "라운지",
+            .fr: "Lounge", .de: "Lounge", .ru: "Лаунж", .es: "Lounge"
+        ],
+        .moodEmotional: [
+            .zhHant: "抒情", .en: "Emotional", .ja: "エモーショナル", .ko: "감성적인",
+            .fr: "Émotionnel", .de: "Gefühlvoll", .ru: "Лиричный", .es: "Emotivo"
+        ],
+        .moodDance: [
+            .zhHant: "舞曲", .en: "Dance", .ja: "ダンス", .ko: "댄스",
+            .fr: "Dance", .de: "Dance", .ru: "Танцевальный", .es: "Dance"
+        ],
+        .moodExtreme: [
+            .zhHant: "強烈", .en: "Extreme", .ja: "エクストリーム", .ko: "강렬한",
+            .fr: "Intense", .de: "Extrem", .ru: "Драйв", .es: "Intenso"
         ],
 
         // PW-463 OPTION Hierarchical Menu

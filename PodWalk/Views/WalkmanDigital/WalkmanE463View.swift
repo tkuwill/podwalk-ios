@@ -3,6 +3,7 @@ import SwiftUI
 private enum E463ScreenPage: Hashable {
     case nowPlaying
     case coverScroll
+    case myMoodChannels
     case homeGrid
     case playlists
     case playlistTracks(PodPlaylist)
@@ -16,6 +17,7 @@ private enum E463ScreenPage: Hashable {
         switch self {
         case .nowPlaying: return L10n.t(.nowPlaying, lang)
         case .coverScroll: return L10n.t(.coverScroll, lang)
+        case .myMoodChannels: return L10n.t(.myMoodTitle, lang)
         case .homeGrid: return "HOME"
         case .playlists: return L10n.t(.playlists, lang)
         case .playlistTracks(let p): return p.name
@@ -90,8 +92,9 @@ struct WalkmanE463View: View {
     let onOpenPermissions: () -> Void
 
     @State private var pageStack: [E463ScreenPage] = [.nowPlaying]
-    @State private var gridIndex: Int = 0
+    @State private var gridIndex: Int = 4
     @State private var listIndex: Int = 0
+    @State private var moodChannelIndex: Int = 0
 
     // Authentic Walkman hierarchical OPTION menu stack (100% hardware-button controlled)
     @State private var optionStack: [E463OptionPage] = []
@@ -186,15 +189,15 @@ struct WalkmanE463View: View {
 
     private var homeTiles: [E463GridTile] {
         [
-            E463GridTile(id: 0, title: L10n.t(.nowPlaying, lang), icon: "play.circle.fill", tint: Color(hex: 0x38BDF8)),
-            E463GridTile(id: 1, title: L10n.t(.allSongs, lang), icon: "music.note", tint: Color(hex: 0x60A5FA)),
-            E463GridTile(id: 2, title: L10n.t(.albums, lang), icon: "square.stack.fill", tint: Color(hex: 0x818CF8)),
-            E463GridTile(id: 3, title: L10n.t(.artists, lang), icon: "person.2.fill", tint: Color(hex: 0x34D399)),
-            E463GridTile(id: 4, title: L10n.t(.playlists, lang), icon: "music.note.list", tint: Color(hex: 0xFBBF24)),
+            E463GridTile(id: 0, title: L10n.t(.e463HomeMyMood, lang), icon: "heart.fill", tint: Color(hex: 0xFACC15)),
+            E463GridTile(id: 1, title: L10n.t(.albums, lang), icon: "square.stack.fill", tint: Color(hex: 0x818CF8)),
+            E463GridTile(id: 2, title: L10n.t(.artists, lang), icon: "person.2.fill", tint: Color(hex: 0x34D399)),
+            E463GridTile(id: 3, title: L10n.t(.playlists, lang), icon: "music.note.list", tint: Color(hex: 0xFBBF24)),
+            E463GridTile(id: 4, title: L10n.t(.allSongs, lang), icon: "music.note", tint: Color(hex: 0x60A5FA)),
             E463GridTile(id: 5, title: L10n.t(.shuffleSongs, lang), icon: "shuffle", tint: Color(hex: 0xF472B6)),
-            E463GridTile(id: 6, title: L10n.t(.e463HomeEQ, lang), icon: "slider.vertical.3", tint: Color(hex: 0xFB923C)),
-            E463GridTile(id: 7, title: L10n.t(.e463HomeColor, lang), icon: "paintpalette.fill", tint: Color(hex: 0xA78BFA)),
-            E463GridTile(id: 8, title: L10n.t(.e463HomeSleep, lang), icon: "moon.zzz.fill", tint: Color(hex: 0x2DD4BF))
+            E463GridTile(id: 6, title: L10n.t(.e463HomeColor, lang), icon: "paintpalette.fill", tint: Color(hex: 0xA78BFA)),
+            E463GridTile(id: 7, title: L10n.t(.e463HomeSleep, lang), icon: "moon.zzz.fill", tint: Color(hex: 0x2DD4BF)),
+            E463GridTile(id: 8, title: L10n.t(.nowPlaying, lang), icon: "play.circle.fill", tint: Color(hex: 0x38BDF8))
         ]
     }
 
@@ -341,6 +344,13 @@ struct WalkmanE463View: View {
                         nowPlayingScreen(isCompact: isCompact)
                     case .coverScroll:
                         coverScrollScreen(isCompact: isCompact)
+                    case .myMoodChannels:
+                        MyMoodChannelsView(
+                            musicManager: musicManager,
+                            language: lang,
+                            selectedIndex: moodChannelIndex,
+                            isCompact: isCompact
+                        )
                     case .homeGrid:
                         homeGridScreen(isCompact: isCompact)
                     default:
@@ -951,9 +961,9 @@ struct WalkmanE463View: View {
 
     private var homeFooterHint: String {
         switch gridIndex {
-        case 6: return "\(L10n.t(.e463HomeFooterEQ, lang)): \(settings.e463EQ.rawValue)"
-        case 7: return "\(L10n.t(.e463HomeFooterColor, lang)): \(settings.e463Color.localizedName(lang))"
-        case 8: return "\(L10n.t(.e463HomeFooterSleep, lang)): \(musicManager.sleepTimerMinutes.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang))"
+        case 0: return L10n.t(.myMoodTitle, lang)
+        case 6: return "\(L10n.t(.e463HomeFooterColor, lang)): \(settings.e463Color.localizedName(lang))"
+        case 7: return "\(L10n.t(.e463HomeFooterSleep, lang)): \(musicManager.sleepTimerMinutes.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang))"
         default: return L10n.t(.e463HomeFooterDefault, lang)
         }
     }
@@ -1074,7 +1084,13 @@ struct WalkmanE463View: View {
         switch page {
         case .root:
             let sleepText = musicManager.sleepTimerMinutes.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang)
-            return [
+            var baseRows: [E463OptionRow] = []
+            if currentPage == .myMoodChannels {
+                baseRows.append(
+                    E463OptionRow(id: "opt_update_mood", title: L10n.t(.myMoodUpdateChannels, lang), value: nil, hasSubmenu: false, isChecked: false)
+                )
+            }
+            baseRows.append(contentsOf: [
                 E463OptionRow(id: "opt_eq", title: L10n.t(.optionEQ, lang), value: settings.e463EQ.rawValue, hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_color", title: L10n.t(.optionColor, lang), value: settings.e463Color.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_cover", title: L10n.t(.optionCoverSettings, lang), value: settings.e463CoverStyle.localizedName(lang), hasSubmenu: true, isChecked: false),
@@ -1084,7 +1100,8 @@ struct WalkmanE463View: View {
                 E463OptionRow(id: "opt_lang", title: L10n.t(.optionLanguage, lang), value: lang.nativeName, hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_feedback", title: L10n.t(.optionFeedback, lang), value: nil, hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_sync", title: L10n.t(.optionSyncMusic, lang), value: nil, hasSubmenu: false, isChecked: false)
-            ]
+            ])
+            return baseRows
 
         case .eq:
             return WalkmanEQPreset.allCases.map { preset in
@@ -1335,16 +1352,21 @@ struct WalkmanE463View: View {
 
         switch page {
         case .root:
-            switch idx {
-            case 0: pushOptionSubmenu(.eq)
-            case 1: pushOptionSubmenu(.color)
-            case 2: pushOptionSubmenu(.coverSettings)
-            case 3: pushOptionSubmenu(.shuffle)
-            case 4: pushOptionSubmenu(.repeatMode)
-            case 5: pushOptionSubmenu(.sleep)
-            case 6: pushOptionSubmenu(.language)
-            case 7: pushOptionSubmenu(.feedback)
-            case 8:
+            let rowId = rows[idx].id
+            switch rowId {
+            case "opt_update_mood":
+                optionStack = []
+                optionSelectionStack = []
+                musicManager.refreshAndAnalyzeMoodChannels()
+            case "opt_eq": pushOptionSubmenu(.eq)
+            case "opt_color": pushOptionSubmenu(.color)
+            case "opt_cover": pushOptionSubmenu(.coverSettings)
+            case "opt_shuffle": pushOptionSubmenu(.shuffle)
+            case "opt_repeat": pushOptionSubmenu(.repeatMode)
+            case "opt_sleep": pushOptionSubmenu(.sleep)
+            case "opt_lang": pushOptionSubmenu(.language)
+            case "opt_feedback": pushOptionSubmenu(.feedback)
+            case "opt_sync":
                 optionStack = []
                 optionSelectionStack = []
                 onOpenPermissions()
@@ -1429,6 +1451,10 @@ struct WalkmanE463View: View {
             }
             return
         }
+        if currentPage == .myMoodChannels {
+            pageStack = [.homeGrid]
+            return
+        }
         if currentPage == .nowPlaying {
             // Authentic Walkman BACK behavior:
             // If playing from an album (including picked from Cover Scroll in Albums mode), BACK reveals that album's song list!
@@ -1475,6 +1501,9 @@ struct WalkmanE463View: View {
             enterCoverScroll(initialStep: -1)
         case .coverScroll:
             stepCoverScroll(by: -1, triggerTapTilt: true)
+        case .myMoodChannels:
+            let count = max(1, musicManager.moodChannels.count)
+            moodChannelIndex = max(0, min(count - 1, moodChannelIndex - 1))
         case .homeGrid:
             gridIndex = (gridIndex - 3 + 9) % 9
         default:
@@ -1495,6 +1524,9 @@ struct WalkmanE463View: View {
             enterCoverScroll(initialStep: 1)
         case .coverScroll:
             stepCoverScroll(by: 1, triggerTapTilt: true)
+        case .myMoodChannels:
+            let count = max(1, musicManager.moodChannels.count)
+            moodChannelIndex = max(0, min(count - 1, moodChannelIndex + 1))
         case .homeGrid:
             gridIndex = (gridIndex + 3) % 9
         default:
@@ -1511,7 +1543,7 @@ struct WalkmanE463View: View {
             return
         }
         switch currentPage {
-        case .nowPlaying:
+        case .nowPlaying, .myMoodChannels:
             musicManager.previousTrack()
         case .coverScroll:
             jumpCoverAlbum(direction: -1)
@@ -1528,7 +1560,7 @@ struct WalkmanE463View: View {
             return
         }
         switch currentPage {
-        case .nowPlaying:
+        case .nowPlaying, .myMoodChannels:
             musicManager.nextTrack()
         case .coverScroll:
             jumpCoverAlbum(direction: 1)
@@ -1550,10 +1582,24 @@ struct WalkmanE463View: View {
             musicManager.togglePlayPause()
         case .coverScroll:
             playSelectedCoverAndExit()
+        case .myMoodChannels:
+            activateSelectedMoodChannel()
         case .homeGrid:
             activateHomeTile(gridIndex)
         default:
             activateListItem(at: listIndex)
+        }
+    }
+
+    private func activateSelectedMoodChannel() {
+        let channels = musicManager.moodChannels
+        guard !channels.isEmpty else { return }
+        let safeIdx = max(0, min(moodChannelIndex, channels.count - 1))
+        let selected = channels[safeIdx]
+        if musicManager.activeMoodChannelKind == selected.kind {
+            musicManager.togglePlayPause()
+        } else {
+            musicManager.playMoodChannel(selected)
         }
     }
 
@@ -1719,6 +1765,20 @@ struct WalkmanE463View: View {
             stepCoverScroll(by: direction)
             startWaterfallTimer(direction: direction)
 
+        case .myMoodChannels:
+            let count = max(1, musicManager.moodChannels.count)
+            moodChannelIndex = max(0, min(count - 1, moodChannelIndex + direction))
+            waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.22, repeats: true) { _ in
+                Task { @MainActor in
+                    let total = max(1, musicManager.moodChannels.count)
+                    let next = max(0, min(total - 1, moodChannelIndex + direction))
+                    if next != moodChannelIndex {
+                        moodChannelIndex = next
+                        HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                    }
+                }
+            }
+
         case .homeGrid:
             break
 
@@ -1816,7 +1876,7 @@ struct WalkmanE463View: View {
     }
 
     private func startHorizontalHold(direction: Int) {
-        guard !isOptionOpen, currentPage == .nowPlaying else { return }
+        guard !isOptionOpen, (currentPage == .nowPlaying || currentPage == .myMoodChannels) else { return }
         stopHorizontalHold()
         fastSeekDirection = direction
         fastSeekTickCount = 0
@@ -1854,11 +1914,16 @@ struct WalkmanE463View: View {
     private func activateHomeTile(_ idx: Int) {
         listIndex = 0
         switch idx {
-        case 0: pageStack = [.nowPlaying]
-        case 1: pageStack = [.homeGrid, .songs]
-        case 2: pageStack = [.homeGrid, .albums]
-        case 3: pageStack = [.homeGrid, .artists]
-        case 4: pageStack = [.homeGrid, .playlists]
+        case 0:
+            if musicManager.moodChannels.isEmpty {
+                musicManager.refreshAndAnalyzeMoodChannels()
+            }
+            moodChannelIndex = musicManager.activeMoodChannelKind?.rawValue ?? 0
+            pageStack = [.homeGrid, .myMoodChannels]
+        case 1: pageStack = [.homeGrid, .albums]
+        case 2: pageStack = [.homeGrid, .artists]
+        case 3: pageStack = [.homeGrid, .playlists]
+        case 4: pageStack = [.homeGrid, .songs]
         case 5:
             if !musicManager.songs.isEmpty {
                 musicManager.setShuffle(.songs)
@@ -1866,9 +1931,9 @@ struct WalkmanE463View: View {
                 musicManager.play(tracks: musicManager.songs, startingAt: rand)
                 pageStack = [.nowPlaying]
             }
-        case 6: openOptionSubmenuDirectly(.eq)
-        case 7: openOptionSubmenuDirectly(.color)
-        case 8: openOptionSubmenuDirectly(.sleep)
+        case 6: openOptionSubmenuDirectly(.color)
+        case 7: openOptionSubmenuDirectly(.sleep)
+        case 8: pageStack = [.nowPlaying]
         default: break
         }
     }
