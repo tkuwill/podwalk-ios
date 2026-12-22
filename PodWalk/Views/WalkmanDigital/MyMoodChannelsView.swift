@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// Authentic NWZ-E453 inspired MyMood Channels screen:
-/// 3-band vertical channel carousel + top/bottom golden triangles + exact right-edge 10-dot indicator
-/// + song count / green progress bar + compact bottom track info card.
+/// Smooth continuous vertical sliding channel strip (GPU-accelerated) + golden triangles
+/// + exact right-edge 10-dot indicator + song count / lime-green progress bar + compact footer.
 struct MyMoodChannelsView: View {
     @ObservedObject var musicManager: AppleMusicManager
     let language: AppLanguage
-    let selectedIndex: Int
+    let scrollPosition: Int
     let isCompact: Bool
 
     private var channels: [MyMoodChannel] {
@@ -16,15 +16,25 @@ struct MyMoodChannelsView: View {
         return MyMoodEngine.analyze(songs: musicManager.songs)
     }
 
+    private func wrappedIndex(_ pos: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return ((pos % count) + count) % count
+    }
+
     var body: some View {
         let list = channels
-        let safeIdx = list.isEmpty ? 0 : max(0, min(selectedIndex, list.count - 1))
-        let activeChannel = list.isEmpty ? nil : list[safeIdx]
-        let prevChannel = (safeIdx > 0) ? list[safeIdx - 1] : nil
-        let nextChannel = (safeIdx + 1 < list.count) ? list[safeIdx + 1] : nil
+        let count = list.count
+        let safeIdx = wrappedIndex(scrollPosition, count: count)
+        let activeChannel = count > 0 ? list[safeIdx] : nil
 
         let isPlayingThisChannel = (activeChannel?.kind == musicManager.activeMoodChannelKind)
-        let previewTrack = isPlayingThisChannel ? (musicManager.currentTrack ?? activeChannel?.tracks.first) : activeChannel?.tracks.first
+        let previewTrack: PodTrack? = {
+            guard let ch = activeChannel else { return nil }
+            if isPlayingThisChannel {
+                return musicManager.currentTrack ?? musicManager.moodPreviewTracks[ch.kind] ?? ch.tracks.first
+            }
+            return musicManager.moodPreviewTracks[ch.kind] ?? ch.tracks.first
+        }()
         let shownTime: TimeInterval = isPlayingThisChannel ? musicManager.currentTime : 0
         let shownDuration: TimeInterval = isPlayingThisChannel ? musicManager.duration : (previewTrack?.duration ?? 0)
         let progressRatio: Double = shownDuration > 0 ? max(0, min(1, shownTime / shownDuration)) : 0
@@ -33,107 +43,97 @@ struct MyMoodChannelsView: View {
             Color(hex: 0x050608)
 
             VStack(spacing: 0) {
-                // MARK: Top 3-Band Channel Carousel + Exact Right-Edge 10-Dot Rail
+                // MARK: Top Continuous Vertical Sliding Channel Strip + Exact Right-Edge 10-Dot Rail
                 GeometryReader { geo in
                     let totalH = geo.size.height
-                    let peekH = totalH * 0.235
-                    let activeH = totalH - peekH * 2
+                    let activeH = totalH * 0.53
+                    let peekH = (totalH - activeH) * 0.5
+                    let stepH = (activeH + peekH) * 0.5
+                    let visibleSlots = Array((scrollPosition - 2)...(scrollPosition + 2))
 
                     ZStack(alignment: .trailing) {
-                        VStack(spacing: 0) {
-                            // Previous channel peek strip (black when at top index 0)
-                            ZStack {
-                                if let prev = prevChannel {
-                                    MyMoodChannelBackdrop(kind: prev.kind, timeSlot: prev.timeSlot)
-                                        .overlay(Color.black.opacity(0.62))
-                                    Text(prev.title(language))
-                                        .font(.system(size: isCompact ? 12.5 : 14, weight: .bold))
-                                        .foregroundColor(.white.opacity(0.88))
-                                        .shadow(color: .black.opacity(0.9), radius: 2, x: 0, y: 1)
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 18)
-                                } else {
-                                    Color.black
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: peekH)
-                            .clipped()
+                        // Continuous sliding strip: every press glides physically up/down with zero snap!
+                        ZStack {
+                            Color.black
 
-                            // Active center channel banner with top & bottom golden triangles
-                            ZStack {
-                                if let active = activeChannel {
-                                    MyMoodChannelBackdrop(kind: active.kind, timeSlot: active.timeSlot)
-                                        .overlay(
-                                            LinearGradient(
-                                                colors: [Color.black.opacity(0.22), Color.black.opacity(0.08), Color.black.opacity(0.26)],
-                                                startPoint: .top,
-                                                endPoint: .bottom
+                            if count > 0 {
+                                ForEach(visibleSlots, id: \.self) { slot in
+                                    let rel = slot - scrollPosition
+                                    let chIdx = wrappedIndex(slot, count: count)
+                                    let channel = list[chIdx]
+                                    let isCenter = (rel == 0)
+
+                                    // Match real NWZ-E453: top boundary above index 0 & bottom boundary below index 9 fade cleanly when resting
+                                    let isBoundaryBlank = (rel == -1 && safeIdx == 0) || (rel == 1 && safeIdx == count - 1)
+                                    let rowH = isCenter ? activeH : peekH
+                                    let yOffset: CGFloat = {
+                                        if rel == 0 { return 0 }
+                                        if rel == -1 { return -stepH }
+                                        if rel == 1 { return stepH }
+                                        return CGFloat(rel) * stepH
+                                    }()
+
+                                    ZStack {
+                                        MyMoodChannelBackdrop(kind: channel.kind, timeSlot: channel.timeSlot)
+                                            .drawingGroup()
+                                            .overlay(
+                                                Color.black.opacity(isCenter ? 0.16 : 0.62)
                                             )
-                                        )
 
-                                    Text(active.title(language))
-                                        .font(.system(size: isCompact ? 15 : 17.5, weight: .heavy))
-                                        .foregroundColor(.white)
-                                        .shadow(color: .black.opacity(0.95), radius: 3, x: 0, y: 1)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.75)
-                                        .padding(.horizontal, 22)
-                                }
-
-                                // Classic Walkman golden Up & Down border triangles
-                                VStack {
-                                    WalkmanTriangle(pointingUp: true)
-                                        .fill(Color(hex: 0xFACC15))
-                                        .overlay(
-                                            WalkmanTriangle(pointingUp: true)
-                                                .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
-                                        )
-                                        .frame(width: 11, height: 6.5)
-                                        .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
-                                        .offset(y: -2)
-
-                                    Spacer()
-
-                                    WalkmanTriangle(pointingUp: false)
-                                        .fill(Color(hex: 0xFACC15))
-                                        .overlay(
-                                            WalkmanTriangle(pointingUp: false)
-                                                .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
-                                        )
-                                        .frame(width: 11, height: 6.5)
-                                        .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
-                                        .offset(y: 2)
+                                        Text(channel.title(language))
+                                            .font(.system(
+                                                size: isCenter ? (isCompact ? 15 : 17.5) : (isCompact ? 12.5 : 14),
+                                                weight: isCenter ? .heavy : .bold
+                                            ))
+                                            .foregroundColor(.white.opacity(isCenter ? 1.0 : 0.88))
+                                            .shadow(color: .black.opacity(0.95), radius: isCenter ? 3 : 2, x: 0, y: 1)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.75)
+                                            .padding(.horizontal, 22)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: rowH)
+                                    .clipped()
+                                    .offset(y: yOffset)
+                                    .opacity(isBoundaryBlank ? 0.0 : (abs(rel) >= 2 ? 0.0 : 1.0))
+                                    .zIndex(isCenter ? 10 : 5)
                                 }
                             }
-                            .frame(maxWidth: .infinity)
+
+                            // Stationary classic Walkman golden Up & Down border triangles framing the center window
+                            VStack {
+                                WalkmanTriangle(pointingUp: true)
+                                    .fill(Color(hex: 0xFACC15))
+                                    .overlay(
+                                        WalkmanTriangle(pointingUp: true)
+                                            .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
+                                    )
+                                    .frame(width: 11, height: 6.5)
+                                    .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
+                                    .offset(y: -2)
+
+                                Spacer()
+
+                                WalkmanTriangle(pointingUp: false)
+                                    .fill(Color(hex: 0xFACC15))
+                                    .overlay(
+                                        WalkmanTriangle(pointingUp: false)
+                                            .stroke(Color.black.opacity(0.65), lineWidth: 0.7)
+                                    )
+                                    .frame(width: 11, height: 6.5)
+                                    .shadow(color: .black.opacity(0.75), radius: 1.5, x: 0, y: 1)
+                                    .offset(y: 2)
+                            }
                             .frame(height: activeH)
-                            .clipped()
-
-                            // Next channel peek strip (black when at last index 9)
-                            ZStack {
-                                if let next = nextChannel {
-                                    MyMoodChannelBackdrop(kind: next.kind, timeSlot: next.timeSlot)
-                                        .overlay(Color.black.opacity(0.62))
-                                    Text(next.title(language))
-                                        .font(.system(size: isCompact ? 12.5 : 14, weight: .bold))
-                                        .foregroundColor(.white.opacity(0.88))
-                                        .shadow(color: .black.opacity(0.9), radius: 2, x: 0, y: 1)
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 18)
-                                } else {
-                                    Color.black
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: peekH)
-                            .clipped()
+                            .zIndex(20)
                         }
-                        .animation(.easeOut(duration: 0.16), value: safeIdx)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                        .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.88), value: scrollPosition)
 
                         // Exact NWZ-E453 Right-Edge 10-Dot Vertical Indicator Rail
                         VStack(spacing: 0) {
-                            ForEach(0..<list.count, id: \.self) { idx in
+                            ForEach(0..<count, id: \.self) { idx in
                                 let isCurrent = (idx == safeIdx)
                                 ZStack {
                                     if isCurrent {
@@ -156,13 +156,14 @@ struct MyMoodChannelsView: View {
                                     }
                                 }
                                 .frame(width: 8, height: 8)
-                                if idx < list.count - 1 {
+                                if idx < count - 1 {
                                     Spacer(minLength: 0)
                                 }
                             }
                         }
                         .padding(.vertical, 6)
                         .padding(.trailing, 7)
+                        .animation(.easeOut(duration: 0.16), value: safeIdx)
                     }
                 }
                 .frame(maxHeight: .infinity)
@@ -349,10 +350,8 @@ private struct MyMoodChannelBackdrop: View {
         case .night, .midnight:
             let bg = Gradient(colors: [Color(hex: 0x050B1E), Color(hex: 0x0F2046), Color(hex: 0x1E3A68)])
             context.fill(Path(rect), with: .linearGradient(bg, startPoint: .zero, endPoint: CGPoint(x: rect.maxX, y: rect.maxY)))
-            // Milky way soft nebula band
             let neb = CGRect(x: rect.width * 0.15, y: rect.height * 0.1, width: rect.width * 0.7, height: rect.height * 0.8)
             context.fill(Path(ellipseIn: neb), with: .color(Color(hex: 0x60A5FA).opacity(0.18)))
-            // Crisp starfield
             for i in 0..<42 {
                 let x = pseudo(i, seed: 11) * rect.width
                 let y = pseudo(i, seed: 29) * rect.height
@@ -402,7 +401,6 @@ private struct MyMoodChannelBackdrop: View {
     private func drawMistyForest(in context: inout GraphicsContext, rect: CGRect) {
         let bg = Gradient(colors: [Color(hex: 0x0F172A), Color(hex: 0x1E3A5F), Color(hex: 0x38BDF8).opacity(0.75)])
         context.fill(Path(rect), with: .linearGradient(bg, startPoint: .zero, endPoint: CGPoint(x: 0, y: rect.maxY)))
-        // Vertical dark silhouettes + diagonal moonlight shafts
         for i in 0..<7 {
             let x = (CGFloat(i) / 6.5) * rect.width + 6
             let w = 6 + pseudo(i, seed: 7) * 10

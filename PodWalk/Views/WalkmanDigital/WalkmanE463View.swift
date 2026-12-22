@@ -348,7 +348,7 @@ struct WalkmanE463View: View {
                         MyMoodChannelsView(
                             musicManager: musicManager,
                             language: lang,
-                            selectedIndex: moodChannelIndex,
+                            scrollPosition: moodChannelIndex,
                             isCompact: isCompact
                         )
                     case .homeGrid:
@@ -1591,13 +1591,18 @@ struct WalkmanE463View: View {
         }
     }
 
+    private func currentMoodChannel() -> MyMoodChannel? {
+        let channels = musicManager.moodChannels
+        guard !channels.isEmpty else { return nil }
+        let idx = ((moodChannelIndex % channels.count) + channels.count) % channels.count
+        return channels[idx]
+    }
+
     private func stepMoodChannel(by delta: Int, commitPlaybackNow: Bool) {
         musicManager.ensureMoodChannelsReady()
-        let channels = musicManager.moodChannels
-        guard !channels.isEmpty else { return }
-        let count = channels.count
-        let next = (moodChannelIndex + delta + count) % count
-        moodChannelIndex = next
+        guard !musicManager.moodChannels.isEmpty else { return }
+        // Keep moodChannelIndex monotonic so the vertical strip glides smoothly even across 9 <-> 0 wrap-around!
+        moodChannelIndex += delta
 
         if commitPlaybackNow {
             syncMoodChannelPlaybackOnSwitch()
@@ -1605,30 +1610,23 @@ struct WalkmanE463View: View {
     }
 
     private func syncMoodChannelPlaybackOnSwitch() {
-        let channels = musicManager.moodChannels
-        guard !channels.isEmpty else { return }
-        let safeIdx = max(0, min(moodChannelIndex, channels.count - 1))
-        let chosen = channels[safeIdx]
+        guard let chosen = currentMoodChannel() else { return }
         if musicManager.isPlaying {
-            // Rule 5: While playing, switching channel automatically plays the newly selected channel
-            musicManager.playMoodChannel(chosen)
+            // Animation-first 0.18s debounced switch + fresh random song so switching feels silky 60fps & spontaneous
+            musicManager.playMoodChannel(chosen, useExistingPreview: false, delaySeconds: 0.18)
         } else {
-            // Rule 6: While paused, stay paused and clear active channel so pressing Play starts this channel
-            if musicManager.activeMoodChannelKind != chosen.kind {
-                musicManager.activeMoodChannelKind = nil
-            }
+            // While paused, roll a fresh random song preview so switching back-and-forth always shows a new track
+            musicManager.stagePausedMoodChannel(chosen)
         }
     }
 
     private func activateSelectedMoodChannel() {
-        let channels = musicManager.moodChannels
-        guard !channels.isEmpty else { return }
-        let safeIdx = max(0, min(moodChannelIndex, channels.count - 1))
-        let selected = channels[safeIdx]
+        guard let selected = currentMoodChannel() else { return }
         if musicManager.activeMoodChannelKind == selected.kind {
             musicManager.togglePlayPause()
         } else {
-            musicManager.playMoodChannel(selected)
+            // Play the exact freshly rolled preview song shown on screen!
+            musicManager.playMoodChannel(selected, useExistingPreview: true, delaySeconds: 0)
         }
     }
 

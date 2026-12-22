@@ -25,6 +25,7 @@ final class AppleMusicManager: ObservableObject {
     @Published var moodChannels: [MyMoodChannel] = []
     @Published var isAnalyzingMoodChannels: Bool = false
     @Published var activeMoodChannelKind: MyMoodChannelKind? = nil
+    @Published var moodPreviewTracks: [MyMoodChannelKind: PodTrack] = [:]
 
     @Published var currentTrack: PodTrack?
     @Published var isPlaying: Bool = false
@@ -60,6 +61,8 @@ final class AppleMusicManager: ObservableObject {
     }
     private var preMoodSnapshot: PreMoodPlaybackSnapshot? = nil
     private var pendingRestorePreMoodOnNowPlaying: Bool = false
+    private var moodRecentTrackIDs: [MyMoodChannelKind: Set<String>] = [:]
+    private var pendingMoodPlayWorkItem: DispatchWorkItem? = nil
 
     init() {
         configureAudioSession()
@@ -365,6 +368,8 @@ final class AppleMusicManager: ObservableObject {
     }
 
     func exitMoodChannelsToHome() {
+        pendingMoodPlayWorkItem?.cancel()
+        pendingMoodPlayWorkItem = nil
         if isPlaying {
             pausePlayback()
         }
@@ -443,12 +448,74 @@ final class AppleMusicManager: ObservableObject {
         }
     }
 
-    func playMoodChannel(_ channel: MyMoodChannel) {
+    /// Picks a fresh random song from the channel (avoiding recently played/previewed songs in that channel)
+    /// and updates `moodPreviewTracks` so both playing and paused channel switches feel spontaneous like real Walkman.
+    @discardableResult
+    func rollFreshTrack(for channel: MyMoodChannel) -> [PodTrack] {
+        guard !channel.tracks.isEmpty else { return [] }
+
+        var recent = moodRecentTrackIDs[channel.kind] ?? []
+        var candidates = channel.tracks.filter { !recent.contains($0.id) }
+        if candidates.isEmpty {
+            recent.removeAll()
+            // Still avoid repeating the exact currently shown track if channel has >1 song
+            if let lastShown = moodPreviewTracks[channel.kind], channel.tracks.count > 1 {
+                candidates = channel.tracks.filter { $0.id != lastShown.id }
+            } else {
+                candidates = channel.tracks
+            }
+        }
+
+        let picked = candidates.randomElement() ?? channel.tracks[0]
+        recent.insert(picked.id)
+        moodRecentTrackIDs[channel.kind] = recent
+        moodPreviewTracks[channel.kind] = picked
+
+        // Build a shuffled queue with the freshly picked song at index 0
+        var remaining = channel.tracks.filter { $0.id != picked.id }
+        remaining.shuffle()
+        return [picked] + remaining
+    }
+
+    /// Plays a mood channel with an optional short animation-first delay so SwiftUI channel slide runs at locked 60fps.
+    func playMoodChannel(_ channel: MyMoodChannel, useExistingPreview: Bool = false, delaySeconds: TimeInterval = 0) {
         guard !channel.tracks.isEmpty else { return }
+        pendingMoodPlayWorkItem?.cancel()
         pendingRestorePreMoodOnNowPlaying = false
         activeMoodChannelKind = channel.kind
-        let queue = (channel.kind == .allShuffle) ? channel.tracks.shuffled() : channel.tracks
-        play(tracks: queue, startingAt: 0)
+
+        let queue: [PodTrack]
+        if useExistingPreview, let preview = moodPreviewTracks[channel.kind] {
+            var remaining = channel.tracks.filter { $0.id != preview.id }
+            remaining.shuffle()
+            queue = [preview] + remaining
+        } else {
+            queue = rollFreshTrack(for: channel)
+        }
+
+        guard let lead = queue.first else { return }
+        // Update displayed metadata immediately so the footer & progress bar stay in sync during the slide
+        currentTrack = lead
+        duration = lead.duration
+        currentTime = 0
+
+        if delaySeconds <= 0 {
+            play(tracks: queue, startingAt: 0)
+        } else {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.play(tracks: queue, startingAt: 0)
+            }
+            pendingMoodPlayWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + delaySeconds, execute: work)
+        }
+    }
+
+    func stagePausedMoodChannel(_ channel: MyMoodChannel) {
+        pendingMoodPlayWorkItem?.cancel()
+        pendingMoodPlayWorkItem = nil
+        activeMoodChannelKind = nil
+        _ = rollFreshTrack(for: channel)
     }
 
     // MARK: - Playback Controls
