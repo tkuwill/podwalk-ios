@@ -1,7 +1,15 @@
 # PodWalk — Tri-Mode Retro Music Player for iOS
 
 <p align="center">
-  <a href="#english">English</a> • <a href="#繁體中文">繁體中文</a>
+  <a href="#english">English</a> • <a href="#繁體中文">繁體中文</a> • <a href="../../releases/latest">Download IPA</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/classic-wheel-menu.jpg" width="18%" alt="Classic Wheel Split Menu" />
+  <img src="docs/screenshots/classic-wheel-playing.jpg" width="18%" alt="Classic Wheel Now Playing" />
+  <img src="docs/screenshots/cassette-deck.jpg" width="18%" alt="Cassette Deck" />
+  <img src="docs/screenshots/pw463-playing.jpg" width="18%" alt="Digital PW-463 Now Playing" />
+  <img src="docs/screenshots/pw463-cover-waterfall.jpg" width="18%" alt="Digital PW-463 Cover Scroll Waterfall" />
 </p>
 
 ---
