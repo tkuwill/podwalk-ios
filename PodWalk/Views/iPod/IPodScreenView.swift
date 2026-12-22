@@ -61,7 +61,12 @@ struct IPodScreenView: View {
     let rows: [IPodMenuRow]
     let selectedIndex: Int
     let isScrubbing: Bool
+    var hapticsEnabled: Bool = true
+    var clickSoundEnabled: Bool = false
     let onRowTap: (Int) -> Void
+    var onScrubIndex: ((Int) -> Void)? = nil
+
+    @State private var isDraggingScrollbar: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -227,63 +232,88 @@ struct IPodScreenView: View {
     }
 
     private var listScrollView: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: true) {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        let isSelected = (index == selectedIndex)
-                        Button {
-                            onRowTap(index)
-                        } label: {
-                            HStack(spacing: 6) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(row.title)
-                                        .font(.system(size: 14, weight: isSelected ? .bold : .medium))
-                                        .foregroundColor(isSelected ? .white : .black)
-                                        .lineLimit(1)
-                                    if let sub = row.subtitle, !sub.isEmpty {
-                                        Text(sub)
-                                            .font(.system(size: 10.5))
-                                            .foregroundColor(isSelected ? .white.opacity(0.85) : Color(hex: 0x6B7280))
+        let showScrollbar = (page != .root && rows.count > 6)
+        return ZStack(alignment: .trailing) {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            let isSelected = (index == selectedIndex)
+                            Button {
+                                onRowTap(index)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(row.title)
+                                            .font(.system(size: 14, weight: isSelected ? .bold : .medium))
+                                            .foregroundColor(isSelected ? .white : .black)
                                             .lineLimit(1)
+                                        if let sub = row.subtitle, !sub.isEmpty {
+                                            Text(sub)
+                                                .font(.system(size: 10.5))
+                                                .foregroundColor(isSelected ? .white.opacity(0.85) : Color(hex: 0x6B7280))
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    Spacer(minLength: 4)
+                                    if let badge = row.badge {
+                                        Text(badge)
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundColor(isSelected ? .white.opacity(0.95) : Color(hex: 0x6B7280))
+                                    }
+                                    if row.hasDisclosure {
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundColor(isSelected ? .white : Color(hex: 0x9CA3AF))
                                     }
                                 }
-                                Spacer(minLength: 4)
-                                if let badge = row.badge {
-                                    Text(badge)
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundColor(isSelected ? .white.opacity(0.95) : Color(hex: 0x6B7280))
-                                }
-                                if row.hasDisclosure {
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(isSelected ? .white : Color(hex: 0x9CA3AF))
-                                }
+                                .padding(.leading, 10)
+                                .padding(.trailing, showScrollbar ? 18 : 10)
+                                .padding(.vertical, row.subtitle == nil ? 7 : 5)
+                                .background(
+                                    Group {
+                                        if isSelected {
+                                            LinearGradient(
+                                                colors: [Color(hex: 0x4EA1FF), Color(hex: 0x1C68D8)],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        } else {
+                                            Color.clear
+                                        }
+                                    }
+                                )
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, row.subtitle == nil ? 7 : 5)
-                            .background(
-                                Group {
-                                    if isSelected {
-                                        LinearGradient(
-                                            colors: [Color(hex: 0x4EA1FF), Color(hex: 0x1C68D8)],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    } else {
-                                        Color.clear
-                                    }
-                                }
-                            )
+                            .buttonStyle(.plain)
+                            .id(index)
                         }
-                        .buttonStyle(.plain)
-                        .id(index)
+                    }
+                }
+                .onChange(of: selectedIndex) { newValue in
+                    if isDraggingScrollbar {
+                        proxy.scrollTo(newValue, anchor: .center)
+                    } else {
+                        withAnimation(.easeOut(duration: 0.12)) {
+                            proxy.scrollTo(newValue, anchor: .center)
+                        }
                     }
                 }
             }
-            .onChange(of: selectedIndex) { newValue in
-                withAnimation(.easeOut(duration: 0.12)) {
-                    proxy.scrollTo(newValue, anchor: .center)
+
+            if showScrollbar {
+                RetroVerticalScrollbar(
+                    totalCount: rows.count,
+                    currentIndex: selectedIndex,
+                    visibleCount: 8,
+                    theme: .classicIPod,
+                    hapticsEnabled: hapticsEnabled,
+                    clickSoundEnabled: clickSoundEnabled
+                ) { scrubbedIdx in
+                    isDraggingScrollbar = true
+                    onScrubIndex?(scrubbedIdx)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        isDraggingScrollbar = false
+                    }
                 }
             }
         }

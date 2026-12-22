@@ -45,10 +45,15 @@ struct IPodView: View {
                         rows: currentRows,
                         selectedIndex: clampedSelection,
                         isScrubbing: isScrubbing,
+                        hapticsEnabled: settings.hapticsEnabled,
+                        clickSoundEnabled: settings.clickSoundEnabled,
                         onRowTap: { idx in
                             setCurrentSelection(idx)
                             HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                             handleCenterAction()
+                        },
+                        onScrubIndex: { idx in
+                            setCurrentSelection(idx)
                         }
                     )
                     .frame(height: screenH)

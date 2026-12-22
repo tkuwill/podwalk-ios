@@ -46,12 +46,14 @@ struct WalkmanE463View: View {
     @State private var listIndex: Int = 0
     @State private var showOptionOverlay: Bool = false
 
-    // Cover Scroll / Walkman Waterfall state
+    // Cover Scroll / Walkman Waterfall & Progressive List Hold state
     @State private var coverScrollIndex: Int = 0
     @State private var isWaterfallScrolling: Bool = false
+    @State private var isListFastScrolling: Bool = false
     @State private var waterfallDirection: Int = 0
     @State private var waterfallTimer: Timer? = nil
     @State private var waterfallTickCount: Int = 0
+    @State private var verticalHoldStartDate: Date? = nil
 
     // Left/Right Long-Press Fast Seek state
     @State private var fastSeekDirection: Int = 0
@@ -582,9 +584,23 @@ struct WalkmanE463View: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, isCompact ? 8 : 12)
-                    .padding(.trailing, 10)
+                    .padding(.trailing, count > 5 ? 20 : 10)
                 }
                 .padding(.leading, 8)
+                .overlay(alignment: .trailing) {
+                    if count > 5 {
+                        RetroVerticalScrollbar(
+                            totalCount: count,
+                            currentIndex: safeIdx,
+                            visibleCount: 5,
+                            theme: .walkmanDark(accent: highlightAccent),
+                            hapticsEnabled: settings.hapticsEnabled,
+                            clickSoundEnabled: settings.clickSoundEnabled
+                        ) { scrubbedIdx in
+                            coverScrollIndex = scrubbedIdx
+                        }
+                    }
+                }
             }
         }
     }
@@ -690,53 +706,75 @@ struct WalkmanE463View: View {
                         .foregroundColor(.white.opacity(0.7))
                 }
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 2) {
-                            ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
-                                let isSelected = (idx == safeIdx)
-                                Button {
-                                    listIndex = idx
-                                    HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                                    activateListItem(at: idx)
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(item.title)
-                                                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                                                .foregroundColor(.white)
-                                                .lineLimit(1)
-                                            if let sub = item.subtitle, !sub.isEmpty {
-                                                Text(sub)
-                                                    .font(.system(size: 10))
-                                                    .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
+                ZStack(alignment: .trailing) {
+                    ScrollViewReader { proxy in
+                        ScrollView(.vertical, showsIndicators: false) {
+                            LazyVStack(spacing: 2) {
+                                ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                                    let isSelected = (idx == safeIdx)
+                                    Button {
+                                        isListFastScrolling = false
+                                        listIndex = idx
+                                        HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                        activateListItem(at: idx)
+                                    } label: {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(item.title)
+                                                    .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                                                    .foregroundColor(.white)
                                                     .lineLimit(1)
+                                                if let sub = item.subtitle, !sub.isEmpty {
+                                                    Text(sub)
+                                                        .font(.system(size: 10))
+                                                        .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            Spacer()
+                                            if isSelected {
+                                                Image(systemName: "play.fill")
+                                                    .font(.system(size: 9))
+                                                    .foregroundColor(.white)
                                             }
                                         }
-                                        Spacer()
-                                        if isSelected {
-                                            Image(systemName: "play.fill")
-                                                .font(.system(size: 9))
-                                                .foregroundColor(.white)
-                                        }
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
+                                        )
                                     }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
-                                    )
+                                    .buttonStyle(.plain)
+                                    .id(idx)
                                 }
-                                .buttonStyle(.plain)
-                                .id(idx)
+                            }
+                            .padding(.vertical, 4)
+                            .padding(.leading, 6)
+                            .padding(.trailing, items.count > 5 ? 18 : 6)
+                        }
+                        .onChange(of: listIndex) { newValue in
+                            if isListFastScrolling {
+                                proxy.scrollTo(newValue, anchor: .center)
+                            } else {
+                                withAnimation(.easeOut(duration: 0.12)) {
+                                    proxy.scrollTo(newValue, anchor: .center)
+                                }
                             }
                         }
-                        .padding(.vertical, 4)
-                        .padding(.horizontal, 6)
                     }
-                    .onChange(of: listIndex) { newValue in
-                        withAnimation(.easeOut(duration: 0.12)) {
-                            proxy.scrollTo(newValue, anchor: .center)
+
+                    if items.count > 5 {
+                        RetroVerticalScrollbar(
+                            totalCount: items.count,
+                            currentIndex: safeIdx,
+                            visibleCount: 6,
+                            theme: .walkmanDark(accent: highlightAccent),
+                            hapticsEnabled: settings.hapticsEnabled,
+                            clickSoundEnabled: settings.clickSoundEnabled
+                        ) { scrubbedIdx in
+                            isListFastScrolling = true
+                            listIndex = scrubbedIdx
                         }
                     }
                 }
@@ -839,6 +877,7 @@ struct WalkmanE463View: View {
         case .homeGrid:
             gridIndex = (gridIndex - 3 + 9) % 9
         default:
+            isListFastScrolling = false
             let count = currentListItems.count
             guard count > 0 else { return }
             listIndex = max(0, listIndex - 1)
@@ -854,6 +893,7 @@ struct WalkmanE463View: View {
         case .homeGrid:
             gridIndex = (gridIndex + 3) % 9
         default:
+            isListFastScrolling = false
             let count = currentListItems.count
             guard count > 0 else { return }
             listIndex = min(count - 1, listIndex + 1)
@@ -969,6 +1009,7 @@ struct WalkmanE463View: View {
 
     private func startVerticalHold(direction: Int) {
         stopVerticalHold()
+        verticalHoldStartDate = Date()
 
         switch currentPage {
         case .nowPlaying:
@@ -988,32 +1029,66 @@ struct WalkmanE463View: View {
             break
 
         default:
-            // Continuous list scroll on long press
+            // Progressive acceleration list scroll on long press (starts gentle, ramps smoothly)
+            let total = currentListItems.count
+            guard total > 0 else { return }
+            isListFastScrolling = true
             waterfallDirection = direction
-            waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.11, repeats: true) { _ in
+            waterfallTickCount = 0
+            listIndex = max(0, min(total - 1, listIndex + direction))
+
+            waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.085, repeats: true) { _ in
                 Task { @MainActor in
                     let count = currentListItems.count
                     guard count > 0 else { return }
-                    let next = max(0, min(count - 1, listIndex + direction))
+                    waterfallTickCount += 1
+                    let elapsed = Date().timeIntervalSince(verticalHoldStartDate ?? Date())
+                    let step = progressiveListStep(elapsed: elapsed, totalCount: count)
+                    let next = max(0, min(count - 1, listIndex + direction * step))
                     if next != listIndex {
                         listIndex = next
-                        HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                        if waterfallTickCount % 2 == 0 {
+                            HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                        }
                     }
                 }
             }
         }
     }
 
+    private func progressiveListStep(elapsed: TimeInterval, totalCount: Int) -> Int {
+        switch elapsed {
+        case ..<0.50: return 1
+        case ..<1.15: return 3
+        case ..<1.85: return 7
+        case ..<2.65: return 15
+        case ..<3.50: return 28
+        default: return max(40, totalCount / 25)
+        }
+    }
+
+    private func progressiveWaterfallStep(elapsed: TimeInterval, totalCount: Int) -> Int {
+        switch elapsed {
+        case ..<0.45: return 1
+        case ..<1.05: return 2
+        case ..<1.75: return 5
+        case ..<2.55: return 10
+        case ..<3.45: return 20
+        default: return max(30, totalCount / 30)
+        }
+    }
+
     private func startWaterfallTimer(direction: Int) {
         waterfallDirection = direction
         waterfallTickCount = 0
+        verticalHoldStartDate = Date()
         waterfallTimer?.invalidate()
-        waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.095, repeats: true) { _ in
+        waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.085, repeats: true) { _ in
             Task { @MainActor in
                 guard isWaterfallScrolling else { return }
                 waterfallTickCount += 1
-                // Smoothly accelerate after 12 ticks for huge libraries (1,000+ songs)
-                let step = waterfallTickCount > 24 ? 3 : (waterfallTickCount > 12 ? 2 : 1)
+                let elapsed = Date().timeIntervalSince(verticalHoldStartDate ?? Date())
+                let step = progressiveWaterfallStep(elapsed: elapsed, totalCount: coverBrowseTracks.count)
                 stepCoverScroll(by: direction * step)
                 if waterfallTickCount % 2 == 0 {
                     HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
@@ -1027,6 +1102,8 @@ struct WalkmanE463View: View {
         waterfallTimer = nil
         waterfallDirection = 0
         waterfallTickCount = 0
+        verticalHoldStartDate = nil
+        isListFastScrolling = false
         if isWaterfallScrolling {
             withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
                 isWaterfallScrolling = false
