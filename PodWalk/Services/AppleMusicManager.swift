@@ -36,7 +36,7 @@ final class AppleMusicManager: ObservableObject {
     // Sleep timer (minutes remaining, nil = off)
     @Published var sleepTimerMinutes: Int? = nil
 
-    private let player = MPMusicPlayerController.applicationMusicPlayer
+    private let player = MPMusicPlayerController.systemMusicPlayer
     private let demoSynth = DemoSynthPlayer()
     private var progressTimer: Timer?
     private var sleepTimer: Timer?
@@ -141,6 +141,8 @@ final class AppleMusicManager: ObservableObject {
             authState = .authorized
             if (songs.isEmpty || isDemoMode) && !isLoadingLibrary {
                 loadLibraryAsync()
+            } else if !isDemoMode {
+                syncAllFromSystem()
             }
         case .notDetermined:
             authState = .notDetermined
@@ -293,8 +295,7 @@ final class AppleMusicManager: ObservableObject {
                         self.currentQueueCount = loadedSongs.count
                     }
                     self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲、\(loadedPlaylists.count) 個歌單"
-                    self.syncNowPlayingFromSystem()
-                    self.syncPlaybackStateFromSystem()
+                    self.syncAllFromSystem()
                 }
             }
         }
@@ -559,6 +560,31 @@ final class AppleMusicManager: ObservableObject {
             return idx
         }
         return fallback
+    }
+
+    private func syncAllFromSystem() {
+        guard !isDemoMode else { return }
+        syncModesFromSystem()
+        syncNowPlayingFromSystem()
+        syncPlaybackStateFromSystem()
+    }
+
+    private func syncModesFromSystem() {
+        switch player.shuffleMode {
+        case .songs, .albums:
+            shuffleOption = .songs
+        default:
+            shuffleOption = .off
+        }
+
+        switch player.repeatMode {
+        case .one:
+            repeatOption = .one
+        case .all:
+            repeatOption = .all
+        default:
+            repeatOption = .none
+        }
     }
 
     private func syncNowPlayingFromSystem() {
