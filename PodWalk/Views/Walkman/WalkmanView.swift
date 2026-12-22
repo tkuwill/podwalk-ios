@@ -148,27 +148,10 @@ struct WalkmanView: View {
     // MARK: - Top Utility Bar
 
     private var topUtilityBar: some View {
-        HStack {
-            Button {
-                HapticManager.shared.modeSwitch(haptics: settings.hapticsEnabled)
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                    settings.toggleMode()
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "ipod")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text("切換 iPod")
-                        .font(.system(size: 12, weight: .semibold))
-                }
-                .foregroundColor(.white.opacity(0.95))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.16))
-                .clipShape(Capsule())
-            }
+        HStack(spacing: 8) {
+            ModeSwitcherPill(settings: settings, isLightSurface: false)
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Button {
                 onOpenPermissions()
@@ -177,11 +160,11 @@ struct WalkmanView: View {
                     Circle()
                         .fill(musicManager.isDemoMode ? Color.orange : Color.green)
                         .frame(width: 7, height: 7)
-                    Text(musicManager.isDemoMode ? "連接音樂庫" : "Apple Music")
-                        .font(.system(size: 11.5, weight: .semibold))
+                    Text(musicManager.isDemoMode ? "音樂庫" : "Music")
+                        .font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundColor(.white.opacity(0.95))
-                .padding(.horizontal, 11)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Color.white.opacity(0.16))
                 .clipShape(Capsule())

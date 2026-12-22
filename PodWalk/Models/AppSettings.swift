@@ -15,6 +15,14 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(walkmanStyle.rawValue, forKey: "pw_walkmanStyle") }
     }
 
+    @Published var e463Color: WalkmanE463Color {
+        didSet { UserDefaults.standard.set(e463Color.rawValue, forKey: "pw_e463Color") }
+    }
+
+    @Published var e463EQ: WalkmanEQPreset {
+        didSet { UserDefaults.standard.set(e463EQ.rawValue, forKey: "pw_e463EQ") }
+    }
+
     @Published var hapticsEnabled: Bool {
         didSet { UserDefaults.standard.set(hapticsEnabled, forKey: "pw_hapticsEnabled") }
     }
@@ -32,6 +40,8 @@ final class AppSettings: ObservableObject {
         self.playerMode = PlayerMode(rawValue: defaults.string(forKey: "pw_playerMode") ?? "") ?? .ipod
         self.ipodChassis = IPodChassisStyle(rawValue: defaults.string(forKey: "pw_ipodChassis") ?? "") ?? .silver
         self.walkmanStyle = WalkmanStyle(rawValue: defaults.string(forKey: "pw_walkmanStyle") ?? "") ?? .tpsL2Blue
+        self.e463Color = WalkmanE463Color(rawValue: defaults.string(forKey: "pw_e463Color") ?? "") ?? .deepBlue
+        self.e463EQ = WalkmanEQPreset(rawValue: defaults.string(forKey: "pw_e463EQ") ?? "") ?? .clearBass
         self.hapticsEnabled = defaults.object(forKey: "pw_hapticsEnabled") as? Bool ?? true
         self.clickSoundEnabled = defaults.object(forKey: "pw_clickSoundEnabled") as? Bool ?? true
         let savedSens = defaults.double(forKey: "pw_wheelSensitivity")
@@ -39,7 +49,9 @@ final class AppSettings: ObservableObject {
     }
 
     func toggleMode() {
-        playerMode = (playerMode == .ipod) ? .walkman : .ipod
+        let all = PlayerMode.allCases
+        guard let idx = all.firstIndex(of: playerMode) else { return }
+        playerMode = all[(idx + 1) % all.count]
     }
 
     func cycleIPodChassis() {
@@ -52,5 +64,17 @@ final class AppSettings: ObservableObject {
         let all = WalkmanStyle.allCases
         guard let idx = all.firstIndex(of: walkmanStyle) else { return }
         walkmanStyle = all[(idx + 1) % all.count]
+    }
+
+    func cycleE463Color() {
+        let all = WalkmanE463Color.allCases
+        guard let idx = all.firstIndex(of: e463Color) else { return }
+        e463Color = all[(idx + 1) % all.count]
+    }
+
+    func cycleE463EQ() {
+        let all = WalkmanEQPreset.allCases
+        guard let idx = all.firstIndex(of: e463EQ) else { return }
+        e463EQ = all[(idx + 1) % all.count]
     }
 }

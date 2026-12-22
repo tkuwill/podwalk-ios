@@ -8,15 +8,25 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if settings.playerMode == .ipod {
+            switch settings.playerMode {
+            case .ipod:
                 IPodView(
                     musicManager: musicManager,
                     settings: settings,
                     onOpenPermissions: { showPermissionsSheet = true }
                 )
                 .transition(.opacity)
-            } else {
+
+            case .walkman:
                 WalkmanView(
+                    musicManager: musicManager,
+                    settings: settings,
+                    onOpenPermissions: { showPermissionsSheet = true }
+                )
+                .transition(.opacity)
+
+            case .walkmanDigital:
+                WalkmanE463View(
                     musicManager: musicManager,
                     settings: settings,
                     onOpenPermissions: { showPermissionsSheet = true }

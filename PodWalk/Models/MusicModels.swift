@@ -4,9 +4,26 @@ import UIKit
 
 enum PlayerMode: String, CaseIterable, Identifiable {
     case ipod = "iPod Classic"
-    case walkman = "Walkman"
+    case walkman = "Walkman 卡帶"
+    case walkmanDigital = "Walkman E463"
 
     var id: String { rawValue }
+
+    var shortLabel: String {
+        switch self {
+        case .ipod: return "iPod"
+        case .walkman: return "卡帶機"
+        case .walkmanDigital: return "E463"
+        }
+    }
+
+    var systemIcon: String {
+        switch self {
+        case .ipod: return "ipod"
+        case .walkman: return "recordingtape"
+        case .walkmanDigital: return "hifispeaker.fill"
+        }
+    }
 }
 
 enum IPodChassisStyle: String, CaseIterable, Identifiable {
@@ -21,6 +38,25 @@ enum WalkmanStyle: String, CaseIterable, Identifiable {
     case tpsL2Blue = "TPS-L2 經典藍銀"
     case wmGunmetal = "WM 鈦灰金屬"
     case wmAmber = "黑金夜光"
+
+    var id: String { rawValue }
+}
+
+enum WalkmanE463Color: String, CaseIterable, Identifiable {
+    case deepBlue = "E463 寶藍"
+    case obsidianBlack = "E463 曜石黑"
+    case crimsonRed = "E463 魅惑紅"
+
+    var id: String { rawValue }
+}
+
+enum WalkmanEQPreset: String, CaseIterable, Identifiable {
+    case clearBass = "CLEAR BASS"
+    case heavy = "HEAVY"
+    case pop = "POP"
+    case jazz = "JAZZ"
+    case unique = "UNIQUE"
+    case off = "EQ OFF"
 
     var id: String { rawValue }
 }
