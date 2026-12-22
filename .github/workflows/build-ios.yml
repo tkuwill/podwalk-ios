@@ -16,6 +16,9 @@ on:
           - macos-26
           - macos-14
 
+permissions:
+  contents: write
+
 jobs:
   build-ipa:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
@@ -92,3 +95,28 @@ jobs:
             retro-music-ios/PodWalk.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish PodWalk.ipa to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          IPA_FILE="PodWalk.ipa"
+          PROJECT_YML="project.yml"
+          if [ -f "retro-music-ios/PodWalk.ipa" ]; then
+            IPA_FILE="retro-music-ios/PodWalk.ipa"
+            PROJECT_YML="retro-music-ios/project.yml"
+          fi
+
+          VERSION=$(grep -E 'MARKETING_VERSION:' "$PROJECT_YML" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG="v${VERSION}"
+          echo "Publishing ${IPA_FILE} to GitHub Release ${TAG}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA_FILE" --clobber
+          else
+            gh release create "$TAG" "$IPA_FILE" \
+              --title "PodWalk ${TAG}" \
+              --notes "Unsigned iOS 16+ IPA built via GitHub Actions. Download \`PodWalk.ipa\` directly and sideload with Sideloadly or SideStore." \
+              --latest
+          fi

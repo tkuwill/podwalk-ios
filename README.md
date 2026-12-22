@@ -44,10 +44,13 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
 
 ### How to Build & Install via GitHub (No Mac Required)
 
-#### Step 1: Get `PodWalk.ipa` from GitHub Actions
-1. Fork or clone this repository and push to `main` or `master` (or open the **Actions** tab of this repo).
-2. Open the latest completed `Build PodWalk iOS IPA` workflow run.
-3. Download the **`PodWalk-iOS-IPA`** artifact and unzip it to get **`PodWalk.ipa`**.
+#### Step 1: Download `PodWalk.ipa`
+- **Direct Download (Recommended — No GitHub account required)**:
+  1. Open the **[Releases](../../releases/latest)** page on the right sidebar of this repository.
+  2. Click **`PodWalk.ipa`** directly to download (no unzipping needed).
+- **Or Build Yourself via GitHub Actions**:
+  1. Fork or clone this repository and push to `main` or `master`.
+  2. Open the **Actions** tab → latest `Build PodWalk iOS IPA` run → download **`PodWalk-iOS-IPA`** under Artifacts and unzip to get `PodWalk.ipa`.
 
 #### Step 2: Sideload to Your iPhone (Sideloadly or SideStore)
 - **Sideloadly (Recommended on Windows / macOS)**:
@@ -98,10 +101,13 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
 
 ### 如何透過 GitHub 雲端編譯並安裝到 iPhone（免 Mac）
 
-#### 步驟 1：透過 GitHub Actions 取得 `PodWalk.ipa`
-1. 推送程式碼到 GitHub 倉庫（`main` 或 `master` 分支），或直接開啟本倉庫的 **Actions** 分頁。
-2. 點進最新一次完成的 `Build PodWalk iOS IPA` 執行紀錄。
-3. 在下方 **Artifacts** 下載 **`PodWalk-iOS-IPA`**，解壓縮取得 **`PodWalk.ipa`**。
+#### 步驟 1：下載 `PodWalk.ipa`
+- **直接下載（推薦，免登入 GitHub、免解壓縮）**：
+  1. 點開本倉庫右側的 **[Releases](../../releases/latest)** 頁面。
+  2. 直接點擊 **`PodWalk.ipa`** 即可下載。
+- **或透過 GitHub Actions 自行雲端編譯**：
+  1. Fork 或推送程式碼到 GitHub 倉庫（`main` 或 `master` 分支）。
+  2. 打開 **Actions** 分頁 → 點進最新一次完成的 `Build PodWalk iOS IPA` → 下載 **Artifacts** 內的 **`PodWalk-iOS-IPA`** 並解壓縮取得 `PodWalk.ipa`。
 
 #### 步驟 2：側載至 iPhone（Sideloadly 或 SideStore）
 - **Sideloadly（Windows / macOS 推薦）**：
