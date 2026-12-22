@@ -1,5 +1,8 @@
 # PodWalk — Tri-Mode Retro Music Player for iOS
 
+> **Built with [Antigravity](https://antigravity.google/)** — This app was designed and generated with **Antigravity** (Google DeepMind's agentic AI assistant).  
+> **由 [Antigravity](https://antigravity.google/) 生成** — 本 App 全程與 Google DeepMind 打造的 **Antigravity** 協作開發與生成。
+
 <p align="center">
   <a href="#english">English</a> • <a href="#繁體中文">繁體中文</a> • <a href="../../releases/latest">Download IPA</a>
 </p>
@@ -125,6 +128,13 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
   4. 初次安裝請至 iPhone **設定 → 隱私權與安全性 → 開發者模式** 開啟，並於 **設定 → 一般 → VPN 與裝置管理** 信任憑證。
 - **SideStore（手機端續簽）**：
   - 若您已安裝 [SideStore](https://sidestore.io/)，可直接用手機下載 `PodWalk.ipa` 並點選 **`+`** 匯入安裝。*（請勿以同一個免費 Apple ID 同時混用 Sideloadly 與 SideStore，以免簽章憑證互相覆蓋。）*
+
+---
+
+## Contributors / 貢獻者
+
+- **[@tkuwill](https://github.com/tkuwill)** — Creator, Product & Retro Hardware Design Direction, Real-Device Testing (iPhone 16e & iPhone SE 2nd Gen) / 發起人、復古硬體操作與視覺設計指導、實機測試
+- **Antigravity** *(Google DeepMind AI Assistant)* — Architecture, SwiftUI & AVFoundation Implementation, 8-Language Localization, GitHub Actions CI/CD / 程式架構、SwiftUI 與音訊引擎實作、8 國語言與自動化編譯發佈
 
 ---
 
