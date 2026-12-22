@@ -841,10 +841,10 @@ struct WalkmanE463View: View {
             }
 
         case .sleep:
-            let presets: [Int?] = [nil, 15, 30, 45, 60]
+            let presets = AppleMusicManager.sleepTimerPresets
             return presets.map { mins in
                 let label = mins.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang)
-                return E463OptionRow(id: "slp_\(mins ?? 0)", title: label, value: nil, hasSubmenu: false, isChecked: musicManager.sleepTimerMinutes == mins)
+                return E463OptionRow(id: "slp_\(mins ?? 0)", title: label, value: nil, hasSubmenu: false, isChecked: musicManager.sleepTimerPresetMinutes == mins)
             }
 
         case .language:
@@ -1036,8 +1036,8 @@ struct WalkmanE463View: View {
         case .shuffle: return ShuffleOption.allCases.firstIndex(of: musicManager.shuffleOption) ?? 0
         case .repeatMode: return RepeatOption.allCases.firstIndex(of: musicManager.repeatOption) ?? 0
         case .sleep:
-            let presets: [Int?] = [nil, 15, 30, 45, 60]
-            return presets.firstIndex(of: musicManager.sleepTimerMinutes) ?? 0
+            let presets = AppleMusicManager.sleepTimerPresets
+            return presets.firstIndex(of: musicManager.sleepTimerPresetMinutes) ?? 0
         case .language: return AppLanguage.allCases.firstIndex(of: settings.language) ?? 0
         case .feedback: return 0
         }
@@ -1087,7 +1087,7 @@ struct WalkmanE463View: View {
             popOptionMenu()
 
         case .sleep:
-            let presets: [Int?] = [nil, 15, 30, 45, 60]
+            let presets = AppleMusicManager.sleepTimerPresets
             if idx < presets.count { musicManager.setSleepTimer(minutes: presets[idx]) }
             popOptionMenu()
 

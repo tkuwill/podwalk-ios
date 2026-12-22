@@ -33,13 +33,17 @@ final class AppleMusicManager: ObservableObject {
     @Published var currentQueueIndex: Int = 0
     @Published var currentQueue: [PodTrack] = []
 
-    // Sleep timer (minutes remaining, nil = off)
+    // Sleep timer (live remaining minutes & selected preset, nil = off)
+    static let sleepTimerPresets: [Int?] = [nil, 5, 15, 30, 45, 60]
     @Published var sleepTimerMinutes: Int? = nil
+    @Published var sleepTimerPresetMinutes: Int? = nil
 
     private let player = MPMusicPlayerController.systemMusicPlayer
     private let demoSynth = DemoSynthPlayer()
+    private let backgroundSleepKeeper = BackgroundSleepKeeper()
     private var progressTimer: Timer?
-    private var sleepTimer: Timer?
+    private var sleepCheckTimer: DispatchSourceTimer?
+    private var sleepTimerEndDate: Date? = nil
     private var demoQueue: [PodTrack] = DemoCatalog.tracks
     private var demoIndex: Int = 0
     private var shouldRestartFromBeginning: Bool = false
@@ -56,13 +60,14 @@ final class AppleMusicManager: ObservableObject {
     deinit {
         player.endGeneratingPlaybackNotifications()
         progressTimer?.invalidate()
-        sleepTimer?.invalidate()
+        sleepCheckTimer?.cancel()
+        backgroundSleepKeeper.stop()
     }
 
     private func configureAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
         } catch {
             // Non-fatal: system audio session may activate upon playback
@@ -86,11 +91,28 @@ final class AppleMusicManager: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // Automatically re-check permission when returning from iOS Settings
+        // Automatically re-check permission & overdue sleep timer when returning to foreground
         NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.refreshAuthorizationStatus()
+                self?.evaluateSleepTimer()
+            }
+            .store(in: &cancellables)
+
+        // Restore silent keep-alive after phone call / audio interruption if sleep timer is still counting down
+        NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                guard let self,
+                      let info = notification.userInfo,
+                      let rawType = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: rawType),
+                      type == .ended else { return }
+                if self.sleepTimerEndDate != nil {
+                    self.backgroundSleepKeeper.ensurePlayingIfNeeded()
+                    self.evaluateSleepTimer()
+                }
             }
             .store(in: &cancellables)
     }
@@ -540,23 +562,84 @@ final class AppleMusicManager: ObservableObject {
     }
 
     func cycleSleepTimer() {
-        let presets: [Int?] = [nil, 15, 30, 45, 60]
-        let currentIdx = presets.firstIndex(of: sleepTimerMinutes) ?? 0
+        let presets = Self.sleepTimerPresets
+        let currentIdx = presets.firstIndex(of: sleepTimerPresetMinutes) ?? 0
         let next = presets[(currentIdx + 1) % presets.count]
         setSleepTimer(minutes: next)
     }
 
     func setSleepTimer(minutes: Int?) {
-        sleepTimer?.invalidate()
+        sleepCheckTimer?.cancel()
+        sleepCheckTimer = nil
+        sleepTimerEndDate = nil
+        sleepTimerPresetMinutes = minutes
         sleepTimerMinutes = minutes
-        guard let minutes else { return }
 
-        sleepTimer = Timer.scheduledTimer(withTimeInterval: TimeInterval(minutes * 60), repeats: false) { [weak self] _ in
+        guard let minutes, minutes > 0 else {
+            backgroundSleepKeeper.stop()
+            return
+        }
+
+        let endDate = Date().addingTimeInterval(TimeInterval(minutes * 60))
+        sleepTimerEndDate = endDate
+
+        // Keep app process awake in background / on Lock Screen while countdown is active
+        backgroundSleepKeeper.start()
+
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 1.0, repeating: 1.0, leeway: .milliseconds(250))
+        timer.setEventHandler { [weak self] in
             Task { @MainActor [weak self] in
-                self?.sleepTimerMinutes = nil
-                if self?.isPlaying == true {
-                    self?.togglePlayPause()
-                }
+                self?.evaluateSleepTimer()
+            }
+        }
+        sleepCheckTimer = timer
+        timer.resume()
+    }
+
+    private func evaluateSleepTimer() {
+        guard let endDate = sleepTimerEndDate else { return }
+        let remaining = endDate.timeIntervalSinceNow
+
+        if remaining <= 0 {
+            triggerSleepTimerExpiration()
+        } else {
+            let minsLeft = max(1, Int(ceil(remaining / 60.0)))
+            if sleepTimerMinutes != minsLeft {
+                sleepTimerMinutes = minsLeft
+            }
+            // Keep background audio keep-alive healthy during long countdowns
+            backgroundSleepKeeper.ensurePlayingIfNeeded()
+        }
+    }
+
+    private func triggerSleepTimerExpiration() {
+        sleepCheckTimer?.cancel()
+        sleepCheckTimer = nil
+        sleepTimerEndDate = nil
+        sleepTimerMinutes = nil
+        sleepTimerPresetMinutes = nil
+
+        if isDemoMode {
+            demoSynth.pause()
+            isPlaying = false
+            backgroundSleepKeeper.stop()
+            return
+        }
+
+        // Pause Apple Music playback cleanly from background or lock screen
+        player.pause()
+        isPlaying = false
+        backgroundSleepKeeper.stop()
+
+        // Fail-safe: verify 0.25s later that system Music daemon actually paused;
+        // if still playing, briefly assert exclusive audio session to force a clean pause.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, !self.isDemoMode, self.sleepTimerEndDate == nil else { return }
+            if self.player.playbackState == .playing {
+                self.player.pause()
+                self.backgroundSleepKeeper.interruptSystemAudioAndRelease()
+                self.isPlaying = false
             }
         }
     }
