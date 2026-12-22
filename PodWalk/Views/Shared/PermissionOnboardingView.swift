@@ -7,86 +7,100 @@ struct PermissionOnboardingView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 22) {
-                Spacer(minLength: 12)
+            ScrollView {
+                VStack(spacing: 20) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: 0x2B59C3), Color(hex: 0x1D3557)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 84, height: 84)
+                        Image(systemName: "music.note.house.fill")
+                            .font(.system(size: 36))
+                            .foregroundColor(.white)
+                    }
+                    .padding(.top, 12)
 
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [Color(hex: 0x2B59C3), Color(hex: 0x1D3557)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 92, height: 92)
-                    Image(systemName: "music.note.house.fill")
-                        .font(.system(size: 40))
-                        .foregroundColor(.white)
-                }
+                    VStack(spacing: 8) {
+                        Text("連接 Apple Music 資料庫")
+                            .font(.title2.bold())
+                            .multilineTextAlignment(.center)
+                        Text("PodWalk 使用 iOS 原生媒體庫引擎，直接讀取您加入 Apple Music 資料庫的歌曲、專輯與歌單，並支援背景播放與無損音質。")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 16)
+                    }
 
-                VStack(spacing: 8) {
-                    Text("連接 Apple Music 資料庫")
-                        .font(.title2.bold())
-                    Text("PodWalk 使用 iOS 原生媒體庫引擎，直接讀取您加入 Apple Music 資料庫的歌曲、專輯與歌單，並支援背景播放與無損音質。")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                }
+                    statusCard
 
-                statusCard
-
-                VStack(spacing: 12) {
-                    if musicManager.authState == .notDetermined {
-                        Button {
-                            musicManager.requestAuthorization()
-                        } label: {
-                            Label("允許存取 Apple Music 資料庫", systemImage: "checkmark.shield.fill")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else if musicManager.authState == .denied || musicManager.authState == .restricted {
-                        Button {
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                UIApplication.shared.open(url)
+                    VStack(spacing: 12) {
+                        if musicManager.authState == .notDetermined {
+                            Button {
+                                musicManager.requestAuthorization()
+                            } label: {
+                                Label("允許存取 Apple Music 資料庫", systemImage: "checkmark.shield.fill")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 14)
                             }
-                        } label: {
-                            Label("前往 iOS 設定開啟「媒體與 Apple Music」權限", systemImage: "gear")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
+                            .buttonStyle(.borderedProminent)
+                        } else if musicManager.authState == .denied || musicManager.authState == .restricted {
+                            Button {
+                                if let url = URL(string: UIApplication.openSettingsURLString) {
+                                    UIApplication.shared.open(url)
+                                }
+                            } label: {
+                                Label("前往 iOS 設定開啟「媒體與 Apple Music」", systemImage: "gear")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 14)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        } else {
+                            Button {
+                                musicManager.loadLibraryAsync()
+                                dismiss()
+                            } label: {
+                                Label("重新同步 Apple Music 資料庫", systemImage: "arrow.clockwise")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 14)
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
-                    } else {
+
                         Button {
-                            musicManager.loadLibraryAsync()
+                            musicManager.enableDemoModeFallback(silent: false)
                             dismiss()
                         } label: {
-                            Label("重新同步資料庫", systemImage: "arrow.clockwise")
-                                .font(.headline)
+                            Text("使用內建 Lo-Fi 展示模式（Demo Mode）試聽")
+                                .font(.subheadline.weight(.medium))
+                                .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
+                                .padding(.vertical, 12)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                     }
-
-                    Button {
-                        musicManager.enableDemoModeFallback(silent: false)
-                        dismiss()
-                    } label: {
-                        Text("先使用內建展示模式（Demo Mode）體驗介面")
-                            .font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.bordered)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 20)
-
-                Spacer()
             }
             .navigationTitle("資料庫設定")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
+                }
+            }
+            .onChange(of: musicManager.authState) { _, newValue in
+                if newValue == .authorized && !musicManager.isDemoMode && !musicManager.songs.isEmpty {
+                    dismiss()
                 }
             }
         }
@@ -100,6 +114,7 @@ struct PermissionOnboardingView: View {
                     .frame(width: 10, height: 10)
                 Text(statusTitle)
                     .font(.subheadline.bold())
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if musicManager.isLoadingLibrary {
                     ProgressView()
@@ -109,10 +124,12 @@ struct PermissionOnboardingView: View {
                 Text(musicManager.libraryStatusMessage)
                     .font(.caption)
                     .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text("提示：免費 Apple ID 側載版可完整讀取並播放您 Apple Music「資料庫」內的音樂。若想聽新歌，請先在系統內建「音樂」App 點擊「+ 加入資料庫」，再回來重新同步即可。")
+            Text("提示：免費 Apple ID 側載版可完整讀取並播放您 Apple Music「資料庫」內的音樂。若歌曲清單為空，請確認 iPhone 設定 → App → 音樂 中的「同步資料庫」已開啟。")
                 .font(.caption2)
                 .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
         }
         .padding(14)

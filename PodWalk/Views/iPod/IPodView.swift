@@ -22,46 +22,55 @@ struct IPodView: View {
             chassisBackground
                 .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                // Top bar for quick switching between iPod / Walkman & Apple Music connection
-                topUtilityBar
+            GeometryReader { geo in
+                let availH = geo.size.height
+                let availW = geo.size.width
+                let screenH = min(318, max(220, availH * 0.43))
+                let wheelSize = min(276, min(availW - 64, max(200, (availH - screenH - 76) * 0.88)))
+
+                VStack(spacing: 0) {
+                    // Top bar pinned inside safe area
+                    topUtilityBar
+                        .padding(.horizontal, 18)
+                        .padding(.top, 8)
+                        .padding(.bottom, 12)
+
+                    // Classic iPod LCD Screen
+                    IPodScreenView(
+                        musicManager: musicManager,
+                        page: currentPage,
+                        rows: currentRows,
+                        selectedIndex: clampedSelection,
+                        isScrubbing: isScrubbing,
+                        onRowTap: { idx in
+                            setCurrentSelection(idx)
+                            HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                            handleCenterAction()
+                        }
+                    )
+                    .frame(height: screenH)
                     .padding(.horizontal, 18)
-                    .padding(.top, 6)
-                    .padding(.bottom, 10)
 
-                // Classic iPod LCD Screen (proportioned for iPhone 16e 390 x 844 pt)
-                IPodScreenView(
-                    musicManager: musicManager,
-                    page: currentPage,
-                    rows: currentRows,
-                    selectedIndex: clampedSelection,
-                    isScrubbing: isScrubbing,
-                    onRowTap: { idx in
-                        setCurrentSelection(idx)
-                        HapticManager.shared.ipodButtonPress(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                        handleCenterAction()
-                    }
-                )
-                .frame(height: 296)
-                .padding(.horizontal, 18)
+                    Spacer(minLength: 14)
 
-                Spacer(minLength: 18)
+                    // Precision Click Wheel
+                    ClickWheelView(
+                        chassis: settings.ipodChassis,
+                        hapticsEnabled: settings.hapticsEnabled,
+                        clickSoundEnabled: settings.clickSoundEnabled,
+                        sensitivity: settings.wheelSensitivity,
+                        wheelDiameter: wheelSize,
+                        onScroll: handleWheelScroll,
+                        onMenuTap: handleMenuBack,
+                        onCenterTap: handleCenterAction,
+                        onPlayPauseTap: { musicManager.togglePlayPause() },
+                        onNextTap: { musicManager.nextTrack() },
+                        onPrevTap: { musicManager.previousTrack() }
+                    )
 
-                // Precision Click Wheel
-                ClickWheelView(
-                    chassis: settings.ipodChassis,
-                    hapticsEnabled: settings.hapticsEnabled,
-                    clickSoundEnabled: settings.clickSoundEnabled,
-                    sensitivity: settings.wheelSensitivity,
-                    onScroll: handleWheelScroll,
-                    onMenuTap: handleMenuBack,
-                    onCenterTap: handleCenterAction,
-                    onPlayPauseTap: { musicManager.togglePlayPause() },
-                    onNextTap: { musicManager.nextTrack() },
-                    onPrevTap: { musicManager.previousTrack() }
-                )
-
-                Spacer(minLength: 16)
+                    Spacer(minLength: 14)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
         }
     }
@@ -83,8 +92,8 @@ struct IPodView: View {
                         .font(.system(size: 12, weight: .semibold))
                 }
                 .foregroundColor(utilityTextColor)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
                 .background(utilityPillBackground)
                 .clipShape(Capsule())
             }
@@ -102,8 +111,8 @@ struct IPodView: View {
                         .font(.system(size: 11.5, weight: .semibold))
                 }
                 .foregroundColor(utilityTextColor)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
                 .background(utilityPillBackground)
                 .clipShape(Capsule())
             }

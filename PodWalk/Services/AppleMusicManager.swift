@@ -36,6 +36,7 @@ final class AppleMusicManager: ObservableObject {
     @Published var sleepTimerMinutes: Int? = nil
 
     private let player = MPMusicPlayerController.applicationMusicPlayer
+    private let demoSynth = DemoSynthPlayer()
     private var progressTimer: Timer?
     private var sleepTimer: Timer?
     private var demoQueue: [PodTrack] = DemoCatalog.tracks
@@ -81,6 +82,14 @@ final class AppleMusicManager: ObservableObject {
                 self?.syncPlaybackStateFromSystem()
             }
             .store(in: &cancellables)
+
+        // Automatically re-check permission when returning from iOS Settings
+        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshAuthorizationStatus()
+            }
+            .store(in: &cancellables)
     }
 
     private func startProgressTimer() {
@@ -99,6 +108,7 @@ final class AppleMusicManager: ObservableObject {
             if currentTime >= track.duration {
                 if repeatOption == .one {
                     currentTime = 0
+                    demoSynth.seek(to: 0)
                 } else {
                     nextTrack()
                 }
@@ -124,7 +134,7 @@ final class AppleMusicManager: ObservableObject {
         switch status {
         case .authorized:
             authState = .authorized
-            if songs.isEmpty && !isLoadingLibrary {
+            if (songs.isEmpty || isDemoMode) && !isLoadingLibrary {
                 loadLibraryAsync()
             }
         case .notDetermined:
@@ -143,20 +153,24 @@ final class AppleMusicManager: ObservableObject {
     }
 
     func requestAuthorization() {
+        libraryStatusMessage = "正在向 iOS 請求媒體資料庫權限..."
         MPMediaLibrary.requestAuthorization { [weak self] status in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 switch status {
                 case .authorized:
                     self.authState = .authorized
+                    self.demoSynth.stop()
                     self.isDemoMode = false
                     self.loadLibraryAsync()
                 case .denied:
                     self.authState = .denied
-                    self.enableDemoModeFallback(silent: false)
+                    self.libraryStatusMessage = "權限已被拒絕，請點擊上方前往 iOS 設定開啟「媒體與 Apple Music」"
+                    self.enableDemoModeFallback(silent: true)
                 case .restricted:
                     self.authState = .restricted
-                    self.enableDemoModeFallback(silent: false)
+                    self.libraryStatusMessage = "此裝置受螢幕使用時間或描述檔限制，無法存取媒體庫"
+                    self.enableDemoModeFallback(silent: true)
                 case .notDetermined:
                     self.authState = .notDetermined
                 @unknown default:
@@ -173,7 +187,6 @@ final class AppleMusicManager: ObservableObject {
         demoQueue = demo
         currentQueueCount = demo.count
 
-        // Group demo tracks into albums, artists, playlists
         let albumGroups = Dictionary(grouping: demo, by: { $0.album })
         albums = albumGroups.map { title, items in
             PodAlbum(id: "demo-alb-\(title)", title: title, artist: items.first?.artist ?? "", tracks: items)
@@ -189,16 +202,18 @@ final class AppleMusicManager: ObservableObject {
             PodPlaylist(id: "demo-pl-2", name: "經典卡帶合輯 (Demo)", tracks: Array(demo.suffix(4)))
         ]
 
-        if currentTrack == nil {
+        if currentTrack == nil || currentTrack?.mediaItem != nil {
             currentTrack = demo.first
             duration = demo.first?.duration ?? 0
             currentTime = 0
             demoIndex = 0
             currentQueueIndex = 0
+            isPlaying = false
+            demoSynth.stop()
         }
 
         if !silent {
-            libraryStatusMessage = "已啟用展示模式，可先體驗轉盤與卡帶操作"
+            libraryStatusMessage = "已啟用內建 Lo-Fi 展示模式，按 PLAY 即可試聽"
         }
     }
 
@@ -212,12 +227,10 @@ final class AppleMusicManager: ObservableObject {
         libraryStatusMessage = "正在背景同步 Apple Music 資料庫..."
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            // 1. Songs
             let songsQuery = MPMediaQuery.songs()
             let rawItems = songsQuery.items ?? []
             let loadedSongs = rawItems.map { PodTrack(mediaItem: $0) }
 
-            // 2. Albums
             let albumsQuery = MPMediaQuery.albums()
             let loadedAlbums: [PodAlbum] = (albumsQuery.collections ?? []).compactMap { collection in
                 guard let rep = collection.representativeItem else { return nil }
@@ -231,7 +244,6 @@ final class AppleMusicManager: ObservableObject {
                 )
             }
 
-            // 3. Artists
             let artistsQuery = MPMediaQuery.artists()
             let loadedArtists: [PodArtist] = (artistsQuery.collections ?? []).compactMap { collection in
                 guard let rep = collection.representativeItem else { return nil }
@@ -244,7 +256,6 @@ final class AppleMusicManager: ObservableObject {
                 )
             }
 
-            // 4. Playlists
             let playlistsQuery = MPMediaQuery.playlists()
             let loadedPlaylists: [PodPlaylist] = (playlistsQuery.collections ?? []).compactMap { collection in
                 guard let playlist = collection as? MPMediaPlaylist else { return nil }
@@ -262,15 +273,16 @@ final class AppleMusicManager: ObservableObject {
                 self.isLoadingLibrary = false
 
                 if loadedSongs.isEmpty {
-                    self.libraryStatusMessage = "資料庫目前沒有歌曲（請先在 Apple Music 加入歌曲），已切換至展示模式"
+                    self.libraryStatusMessage = "已授權，但資料庫目前無歌曲（請在內建「音樂」App 開啟「同步資料庫」並加入歌曲），暫時使用展示模式"
                     self.enableDemoModeFallback(silent: true)
                 } else {
+                    self.demoSynth.stop()
                     self.isDemoMode = false
                     self.songs = loadedSongs
                     self.albums = loadedAlbums
                     self.artists = loadedArtists
                     self.playlists = loadedPlaylists
-                    self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲"
+                    self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲、\(loadedPlaylists.count) 個歌單"
                     self.syncNowPlayingFromSystem()
                     self.syncPlaybackStateFromSystem()
                 }
@@ -294,9 +306,11 @@ final class AppleMusicManager: ObservableObject {
             isPlaying = true
             currentQueueCount = tracks.count
             currentQueueIndex = safeIndex
+            demoSynth.play(trackIndex: demoSeed(for: tracks[safeIndex], fallback: safeIndex), atTime: 0)
             return
         }
 
+        demoSynth.stop()
         let mediaItems = tracks.compactMap { $0.mediaItem }
         guard !mediaItems.isEmpty else { return }
 
@@ -323,8 +337,14 @@ final class AppleMusicManager: ObservableObject {
             if currentTrack == nil, let first = demoQueue.first {
                 currentTrack = first
                 duration = first.duration
+                demoIndex = 0
             }
             isPlaying.toggle()
+            if isPlaying, let track = currentTrack {
+                demoSynth.play(trackIndex: demoSeed(for: track, fallback: demoIndex), atTime: currentTime)
+            } else {
+                demoSynth.pause()
+            }
             return
         }
 
@@ -346,6 +366,7 @@ final class AppleMusicManager: ObservableObject {
         if isDemoMode {
             isPlaying = false
             currentTime = 0
+            demoSynth.stop()
             return
         }
         player.stop()
@@ -361,10 +382,14 @@ final class AppleMusicManager: ObservableObject {
             } else {
                 demoIndex = (demoIndex + 1) % demoQueue.count
             }
-            currentTrack = demoQueue[demoIndex]
-            duration = demoQueue[demoIndex].duration
+            let next = demoQueue[demoIndex]
+            currentTrack = next
+            duration = next.duration
             currentTime = 0
             currentQueueIndex = demoIndex
+            if isPlaying {
+                demoSynth.play(trackIndex: demoSeed(for: next, fallback: demoIndex), atTime: 0)
+            }
             return
         }
 
@@ -377,12 +402,19 @@ final class AppleMusicManager: ObservableObject {
             guard !demoQueue.isEmpty else { return }
             if currentTime > 3.0 {
                 currentTime = 0
+                if isPlaying {
+                    demoSynth.seek(to: 0)
+                }
             } else {
                 demoIndex = (demoIndex - 1 + demoQueue.count) % demoQueue.count
-                currentTrack = demoQueue[demoIndex]
-                duration = demoQueue[demoIndex].duration
+                let prev = demoQueue[demoIndex]
+                currentTrack = prev
+                duration = prev.duration
                 currentTime = 0
                 currentQueueIndex = demoIndex
+                if isPlaying {
+                    demoSynth.play(trackIndex: demoSeed(for: prev, fallback: demoIndex), atTime: 0)
+                }
             }
             return
         }
@@ -399,7 +431,9 @@ final class AppleMusicManager: ObservableObject {
     func seek(to time: TimeInterval) {
         let clamped = max(0, min(time, max(duration, 1)))
         currentTime = clamped
-        if !isDemoMode {
+        if isDemoMode {
+            demoSynth.seek(to: clamped)
+        } else {
             player.currentPlaybackTime = clamped
         }
     }
@@ -447,7 +481,14 @@ final class AppleMusicManager: ObservableObject {
         }
     }
 
-    // MARK: - System Sync
+    // MARK: - Helpers
+
+    private func demoSeed(for track: PodTrack, fallback: Int) -> Int {
+        if let idx = DemoCatalog.tracks.firstIndex(where: { $0.id == track.id }) {
+            return idx
+        }
+        return fallback
+    }
 
     private func syncNowPlayingFromSystem() {
         guard !isDemoMode else { return }

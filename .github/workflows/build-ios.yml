@@ -29,6 +29,9 @@ jobs:
 
           xcodegen generate
 
+          echo "=== Verifying source Info.plist ==="
+          plutil -p PodWalk/Info.plist
+
           xcodebuild \
             -project PodWalk.xcodeproj \
             -scheme PodWalk \
@@ -46,6 +49,11 @@ jobs:
             echo "Error: PodWalk.app not found at $APP_PATH"
             exit 1
           fi
+
+          echo "=== Verifying compiled Info.plist inside PodWalk.app ==="
+          plutil -p "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSAppleMusicUsageDescription" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :UILaunchScreen" "$APP_PATH/Info.plist"
 
           rm -rf Payload PodWalk.ipa
           mkdir -p Payload

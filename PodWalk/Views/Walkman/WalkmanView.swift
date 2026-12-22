@@ -23,110 +23,121 @@ struct WalkmanView: View {
             chassisBackground
                 .ignoresSafeArea()
 
-            VStack(spacing: 14) {
-                // Top Utility Bar
-                topUtilityBar
-                    .padding(.horizontal, 18)
-                    .padding(.top, 6)
+            GeometryReader { geo in
+                let availH = geo.size.height
+                let deckH = min(224, max(172, availH * 0.30))
+                let btnH = min(64, max(50, availH * 0.086))
 
-                // Metallic Walkman Brand Plate
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("PODWALK")
-                            .font(.system(size: 11, weight: .black, design: .monospaced))
-                            .tracking(3)
-                            .foregroundColor(.white.opacity(0.65))
-                        Text("WALKMAN  STEREO CASSETTE")
-                            .font(.system(size: 16, weight: .heavy, design: .rounded))
-                            .tracking(1.1)
-                            .foregroundColor(.white)
-                    }
-                    Spacer()
-                    Button {
-                        HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                        settings.cycleWalkmanStyle()
-                    } label: {
-                        Text(settings.walkmanStyle.rawValue)
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundColor(.white.opacity(0.9))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Color.white.opacity(0.14))
-                            .clipShape(Capsule())
-                    }
-                }
-                .padding(.horizontal, 22)
+                VStack(spacing: availH > 700 ? 14 : 10) {
+                    // Top Utility Bar (always pinned safely at top)
+                    topUtilityBar
+                        .padding(.horizontal, 18)
+                        .padding(.top, 8)
 
-                // Backlit LCD Display Panel
-                lcdPanel
-                    .padding(.horizontal, 18)
-
-                // Realistic Animated Cassette Deck
-                CassetteView(
-                    track: musicManager.currentTrack,
-                    isPlaying: musicManager.isPlaying,
-                    progress: progressRatio,
-                    style: settings.walkmanStyle
-                )
-                .padding(.horizontal, 18)
-
-                // Scrub Slider + Shuffle / Repeat Controls
-                VStack(spacing: 8) {
-                    Slider(
-                        value: Binding(
-                            get: { displayTime },
-                            set: { newVal in
-                                sliderTime = newVal
-                                isDraggingSlider = true
-                            }
-                        ),
-                        in: 0...max(musicManager.duration, 1),
-                        onEditingChanged: { editing in
-                            if !editing {
-                                musicManager.seek(to: sliderTime)
-                                isDraggingSlider = false
-                            }
+                    // Metallic Walkman Brand Plate
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("PODWALK")
+                                .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                                .tracking(2.5)
+                                .foregroundColor(.white.opacity(0.65))
+                            Text("WALKMAN STEREO CASSETTE")
+                                .font(.system(size: 14.5, weight: .heavy, design: .rounded))
+                                .tracking(0.6)
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
                         }
+                        Spacer(minLength: 6)
+                        Button {
+                            HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                            settings.cycleWalkmanStyle()
+                        } label: {
+                            Text(settings.walkmanStyle.rawValue)
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundColor(.white.opacity(0.92))
+                                .lineLimit(1)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(Color.white.opacity(0.14))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 20)
+
+                    // Backlit LCD Display Panel
+                    lcdPanel
+                        .padding(.horizontal, 18)
+
+                    // Realistic Animated Cassette Deck
+                    CassetteView(
+                        track: musicManager.currentTrack,
+                        isPlaying: musicManager.isPlaying,
+                        progress: progressRatio,
+                        style: settings.walkmanStyle,
+                        deckHeight: deckH
                     )
-                    .tint(accentColor)
+                    .padding(.horizontal, 18)
 
-                    HStack(spacing: 14) {
-                        miniToggleButton(
-                            icon: "shuffle",
-                            label: "SHUFFLE",
-                            active: musicManager.shuffleOption == .songs
-                        ) {
-                            HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                            musicManager.cycleShuffle()
-                        }
+                    // Scrub Slider + Shuffle / Repeat Controls
+                    VStack(spacing: 8) {
+                        Slider(
+                            value: Binding(
+                                get: { displayTime },
+                                set: { newVal in
+                                    sliderTime = newVal
+                                    isDraggingSlider = true
+                                }
+                            ),
+                            in: 0...max(musicManager.duration, 1),
+                            onEditingChanged: { editing in
+                                if !editing {
+                                    musicManager.seek(to: sliderTime)
+                                    isDraggingSlider = false
+                                }
+                            }
+                        )
+                        .tint(accentColor)
 
-                        miniToggleButton(
-                            icon: musicManager.repeatOption == .one ? "repeat.1" : "repeat",
-                            label: musicManager.repeatOption == .one ? "REP 1" : "REPEAT",
-                            active: musicManager.repeatOption != .none
-                        ) {
-                            HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                            musicManager.cycleRepeat()
-                        }
+                        HStack(spacing: 12) {
+                            miniToggleButton(
+                                icon: "shuffle",
+                                label: "SHUFFLE",
+                                active: musicManager.shuffleOption == .songs
+                            ) {
+                                HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                musicManager.cycleShuffle()
+                            }
 
-                        miniToggleButton(
-                            icon: "moon.zzz.fill",
-                            label: musicManager.sleepTimerMinutes.map { "\($0)M" } ?? "SLEEP",
-                            active: musicManager.sleepTimerMinutes != nil
-                        ) {
-                            HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                            musicManager.cycleSleepTimer()
+                            miniToggleButton(
+                                icon: musicManager.repeatOption == .one ? "repeat.1" : "repeat",
+                                label: musicManager.repeatOption == .one ? "REP 1" : "REPEAT",
+                                active: musicManager.repeatOption != .none
+                            ) {
+                                HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                musicManager.cycleRepeat()
+                            }
+
+                            miniToggleButton(
+                                icon: "moon.zzz.fill",
+                                label: musicManager.sleepTimerMinutes.map { "\($0)M" } ?? "SLEEP",
+                                active: musicManager.sleepTimerMinutes != nil
+                            ) {
+                                HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                musicManager.cycleSleepTimer()
+                            }
                         }
                     }
+                    .padding(.horizontal, 20)
+
+                    Spacer(minLength: 4)
+
+                    // Mechanical Transport Deck Buttons (REW / PLAY / FF / STOP / 選歌)
+                    mechanicalButtonsRow(buttonHeight: btnH)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 12)
                 }
-                .padding(.horizontal, 22)
-
-                Spacer(minLength: 4)
-
-                // Mechanical Transport Deck Buttons (REW / PLAY / FF / STOP / EJECT)
-                mechanicalButtonsRow
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 14)
+                .frame(width: geo.size.width, height: geo.size.height)
             }
         }
         .sheet(isPresented: $showLibrarySheet) {
@@ -150,10 +161,10 @@ struct WalkmanView: View {
                     Text("切換 iPod")
                         .font(.system(size: 12, weight: .semibold))
                 }
-                .foregroundColor(.white.opacity(0.92))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.white.opacity(0.14))
+                .foregroundColor(.white.opacity(0.95))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.16))
                 .clipShape(Capsule())
             }
 
@@ -169,10 +180,10 @@ struct WalkmanView: View {
                     Text(musicManager.isDemoMode ? "連接音樂庫" : "Apple Music")
                         .font(.system(size: 11.5, weight: .semibold))
                 }
-                .foregroundColor(.white.opacity(0.92))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.white.opacity(0.14))
+                .foregroundColor(.white.opacity(0.95))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.16))
                 .clipShape(Capsule())
             }
         }
@@ -181,7 +192,7 @@ struct WalkmanView: View {
     // MARK: - Backlit LCD Panel
 
     private var lcdPanel: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(musicManager.isPlaying ? "► PLAY" : "❚❚ PAUSE")
                     .font(.system(size: 11, weight: .black, design: .monospaced))
@@ -211,7 +222,7 @@ struct WalkmanView: View {
                 .lineLimit(1)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .background(lcdBackground)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
@@ -223,12 +234,13 @@ struct WalkmanView: View {
 
     // MARK: - Mechanical Transport Buttons
 
-    private var mechanicalButtonsRow: some View {
+    private func mechanicalButtonsRow(buttonHeight: CGFloat) -> some View {
         HStack(spacing: 8) {
             WalkmanMechanicalButton(
                 icon: "backward.fill",
                 label: "REW",
                 isPrimary: false,
+                height: buttonHeight,
                 haptics: settings.hapticsEnabled,
                 sound: settings.clickSoundEnabled
             ) {
@@ -240,6 +252,7 @@ struct WalkmanView: View {
                 label: musicManager.isPlaying ? "PAUSE" : "PLAY",
                 isPrimary: true,
                 accentColor: accentColor,
+                height: buttonHeight,
                 haptics: settings.hapticsEnabled,
                 sound: settings.clickSoundEnabled
             ) {
@@ -250,6 +263,7 @@ struct WalkmanView: View {
                 icon: "forward.fill",
                 label: "FF",
                 isPrimary: false,
+                height: buttonHeight,
                 haptics: settings.hapticsEnabled,
                 sound: settings.clickSoundEnabled
             ) {
@@ -260,6 +274,7 @@ struct WalkmanView: View {
                 icon: "stop.fill",
                 label: "STOP",
                 isPrimary: false,
+                height: buttonHeight,
                 haptics: settings.hapticsEnabled,
                 sound: settings.clickSoundEnabled
             ) {
@@ -270,13 +285,14 @@ struct WalkmanView: View {
                 icon: "eject.fill",
                 label: "選歌",
                 isPrimary: false,
+                height: buttonHeight,
                 haptics: settings.hapticsEnabled,
                 sound: settings.clickSoundEnabled
             ) {
                 showLibrarySheet = true
             }
         }
-        .padding(10)
+        .padding(9)
         .background(Color.black.opacity(0.32))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
@@ -292,6 +308,7 @@ struct WalkmanView: View {
                     .font(.system(size: 10, weight: .bold))
                 Text(label)
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .lineLimit(1)
             }
             .foregroundColor(active ? Color.black : Color.white.opacity(0.75))
             .frame(maxWidth: .infinity)
@@ -362,6 +379,7 @@ private struct WalkmanMechanicalButton: View {
     let label: String
     let isPrimary: Bool
     var accentColor: Color = Color(hex: 0xFF9F1C)
+    var height: CGFloat = 60
     let haptics: Bool
     let sound: Bool
     let action: () -> Void
@@ -369,15 +387,17 @@ private struct WalkmanMechanicalButton: View {
     @State private var isPressed: Bool = false
 
     var body: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 4) {
             Image(systemName: icon)
-                .font(.system(size: isPrimary ? 20 : 15, weight: .bold))
+                .font(.system(size: isPrimary ? 19 : 14, weight: .bold))
             Text(label)
                 .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .foregroundColor(isPrimary ? Color.black : Color.white)
         .frame(maxWidth: .infinity)
-        .frame(height: 62)
+        .frame(height: height)
         .background(
             LinearGradient(
                 colors: isPrimary

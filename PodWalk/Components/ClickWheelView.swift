@@ -5,6 +5,7 @@ struct ClickWheelView: View {
     let hapticsEnabled: Bool
     let clickSoundEnabled: Bool
     let sensitivity: Double
+    var wheelDiameter: CGFloat = 264
 
     let onScroll: (Int) -> Void
     let onMenuTap: () -> Void
@@ -19,12 +20,14 @@ struct ClickWheelView: View {
     @State private var dragStartPoint: CGPoint? = nil
     @State private var isCenterPressed: Bool = false
 
-    private let wheelDiameter: CGFloat = 264
-    private let centerDiameter: CGFloat = 94
+    private var centerDiameter: CGFloat {
+        round(wheelDiameter * 0.356)
+    }
 
     var body: some View {
+        let labelInset = max(14, wheelDiameter * 0.075)
         ZStack {
-            // Outer recessed shadow ring
+            // Outer recessed ring
             Circle()
                 .fill(wheelOuterColor)
                 .frame(width: wheelDiameter, height: wheelDiameter)
@@ -42,32 +45,32 @@ struct ClickWheelView: View {
             // Cardinal labels (MENU / NEXT / PREV / PLAY-PAUSE)
             VStack {
                 Text("MENU")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: max(11, wheelDiameter * 0.049), weight: .bold, design: .rounded))
                     .tracking(1.2)
                     .foregroundColor(labelColor)
-                    .padding(.top, 20)
+                    .padding(.top, labelInset)
                 Spacer()
                 HStack(spacing: 3) {
                     Image(systemName: "play.fill")
                     Image(systemName: "pause.fill")
                 }
-                .font(.system(size: 12, weight: .bold))
+                .font(.system(size: max(10, wheelDiameter * 0.045), weight: .bold))
                 .foregroundColor(labelColor)
-                .padding(.bottom, 20)
+                .padding(.bottom, labelInset)
             }
             .frame(width: wheelDiameter, height: wheelDiameter)
             .allowsHitTesting(false)
 
             HStack {
                 Image(systemName: "backward.end.alt.fill")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: max(11, wheelDiameter * 0.049), weight: .bold))
                     .foregroundColor(labelColor)
-                    .padding(.leading, 20)
+                    .padding(.leading, labelInset)
                 Spacer()
                 Image(systemName: "forward.end.alt.fill")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: max(11, wheelDiameter * 0.049), weight: .bold))
                     .foregroundColor(labelColor)
-                    .padding(.trailing, 20)
+                    .padding(.trailing, labelInset)
             }
             .frame(width: wheelDiameter, height: wheelDiameter)
             .allowsHitTesting(false)
@@ -120,7 +123,6 @@ struct ClickWheelView: View {
                 let dy = value.location.y - center.y
                 let radius = hypot(dx, dy)
 
-                // Ignore touches inside center button
                 guard radius >= (centerDiameter / 2) - 2 else { return }
 
                 if dragStartPoint == nil {
@@ -134,7 +136,6 @@ struct ClickWheelView: View {
                     if delta > .pi { delta -= 2 * .pi }
                     if delta < -.pi { delta += 2 * .pi }
 
-                    // Anti-accidental-scroll dead zone before committing to scroll
                     let moveDist = dragStartPoint.map { hypot(value.location.x - $0.x, value.location.y - $0.y) } ?? 0
                     if didScrollInGesture || moveDist > 12 {
                         didScrollInGesture = true
@@ -171,13 +172,11 @@ struct ClickWheelView: View {
                 let dy = value.location.y - center.y
                 let radius = hypot(dx, dy)
 
-                // Ensure tap was on the outer ring
                 guard radius >= (centerDiameter / 2) && radius <= (wheelDiameter / 2) + 12 else { return }
 
                 let angleDeg = atan2(dy, dx) * 180 / .pi
                 HapticManager.shared.ipodButtonPress(haptics: hapticsEnabled, sound: clickSoundEnabled)
 
-                // Top: -135...-45 (MENU), Right: -45...45 (NEXT), Bottom: 45...135 (PLAY/PAUSE), Left: rest (PREV)
                 if angleDeg >= -135 && angleDeg < -45 {
                     onMenuTap()
                 } else if angleDeg >= -45 && angleDeg < 45 {
