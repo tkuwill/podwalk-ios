@@ -111,7 +111,7 @@ struct IPodView: View {
                 IPodMenuRow(id: "music", title: "音樂"),
                 IPodMenuRow(id: "playlists", title: "播放列表", badge: "\(musicManager.playlists.count)"),
                 IPodMenuRow(id: "shuffle", title: "隨機播放歌曲", hasDisclosure: false),
-                IPodMenuRow(id: "walkman", title: "切換至 Walkman 模式", hasDisclosure: false),
+                IPodMenuRow(id: "walkman", title: "切換播放器模式", hasDisclosure: false),
                 IPodMenuRow(id: "settings", title: "設定"),
                 IPodMenuRow(id: "nowPlaying", title: "正在播放")
             ]
@@ -235,7 +235,7 @@ struct IPodView: View {
                 }
             case 3:
                 HapticManager.shared.modeSwitch(haptics: settings.hapticsEnabled)
-                settings.playerMode = .walkman
+                settings.toggleMode()
             case 4: pushPage(.settings)
             case 5: pushPage(.nowPlaying)
             default: break

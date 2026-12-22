@@ -23,7 +23,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppleMusicUsageDescription</key>
-	<string>PodWalk 需要存取您的 Apple Music 媒體資料庫，以透過經典 iPod 與 Walkman 介面瀏覽並播放您的歌曲、專輯與歌單。</string>
+	<string>PodWalk 需要存取您的 Apple Music 媒體資料庫，以透過復古隨身聽介面瀏覽並播放您的歌曲、專輯與歌單。</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

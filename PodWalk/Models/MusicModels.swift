@@ -3,23 +3,23 @@ import MediaPlayer
 import UIKit
 
 enum PlayerMode: String, CaseIterable, Identifiable {
-    case ipod = "iPod Classic"
-    case walkman = "Walkman 卡帶"
-    case walkmanDigital = "Walkman E463"
+    case ipod = "Classic Wheel"
+    case walkman = "Cassette Deck"
+    case walkmanDigital = "Digital PW-463"
 
     var id: String { rawValue }
 
     var shortLabel: String {
         switch self {
-        case .ipod: return "iPod"
+        case .ipod: return "轉盤機"
         case .walkman: return "卡帶機"
-        case .walkmanDigital: return "E463"
+        case .walkmanDigital: return "PW-463"
         }
     }
 
     var systemIcon: String {
         switch self {
-        case .ipod: return "ipod"
+        case .ipod: return "record.circle.fill"
         case .walkman: return "recordingtape"
         case .walkmanDigital: return "hifispeaker.fill"
         }
@@ -35,23 +35,23 @@ enum IPodChassisStyle: String, CaseIterable, Identifiable {
 }
 
 enum WalkmanStyle: String, CaseIterable, Identifiable {
-    case tpsL2Blue = "TPS-L2 經典藍銀"
-    case wmGunmetal = "WM 鈦灰金屬"
+    case tpsL2Blue = "1979 經典藍銀"
+    case wmGunmetal = "鈦灰金屬"
     case wmAmber = "黑金夜光"
 
     var id: String { rawValue }
 }
 
 enum WalkmanE463Color: String, CaseIterable, Identifiable {
-    case deepBlue = "E463 寶藍"
-    case obsidianBlack = "E463 曜石黑"
-    case crimsonRed = "E463 魅惑紅"
+    case deepBlue = "PW-463 寶藍"
+    case obsidianBlack = "PW-463 曜石黑"
+    case crimsonRed = "PW-463 魅惑紅"
 
     var id: String { rawValue }
 }
 
 enum WalkmanEQPreset: String, CaseIterable, Identifiable {
-    case clearBass = "CLEAR BASS"
+    case clearBass = "DEEP BASS"
     case heavy = "HEAVY"
     case pop = "POP"
     case jazz = "JAZZ"
@@ -178,10 +178,10 @@ enum DemoCatalog {
     static let tracks: [PodTrack] = [
         PodTrack(id: "demo-1", title: "Midnight Drive 1984", artist: "Tokyo Cassette Club", album: "Neon Expressway", duration: 238, accentHex: 0x2B59C3),
         PodTrack(id: "demo-2", title: "Plastic Breeze", artist: "Haruka Sato", album: "Summer Side A", duration: 254, accentHex: 0xE63946),
-        PodTrack(id: "demo-3", title: "Click Wheel Memories", artist: "Cupertino Acoustic", album: "1000 Songs", duration: 196, accentHex: 0x457B9D),
+        PodTrack(id: "demo-3", title: "Spin Wheel Memories", artist: "Cupertino Acoustic", album: "1000 Songs", duration: 196, accentHex: 0x457B9D),
         PodTrack(id: "demo-4", title: "Chrome Tape Type II", artist: "Analog FM", album: "Magnetic Dreams", duration: 271, accentHex: 0xF4A261),
         PodTrack(id: "demo-5", title: "Rain on Shibuya Crossing", artist: "Tokyo Cassette Club", album: "Neon Expressway", duration: 215, accentHex: 0x2A9D8F),
-        PodTrack(id: "demo-6", title: "Sunday Morning Walkman", artist: "Haruka Sato", album: "Summer Side A", duration: 203, accentHex: 0x6D597A),
+        PodTrack(id: "demo-6", title: "Sunday Morning Tape", artist: "Haruka Sato", album: "Summer Side A", duration: 203, accentHex: 0x6D597A),
         PodTrack(id: "demo-7", title: "Pocket Symphony", artist: "Cupertino Acoustic", album: "1000 Songs", duration: 249, accentHex: 0x1D3557),
         PodTrack(id: "demo-8", title: "Auto-Reverse Side B", artist: "Analog FM", album: "Magnetic Dreams", duration: 227, accentHex: 0xE76F51)
     ]

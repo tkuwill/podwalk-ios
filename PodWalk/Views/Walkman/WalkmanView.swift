@@ -41,7 +41,7 @@ struct WalkmanView: View {
                                 .font(.system(size: 10.5, weight: .black, design: .monospaced))
                                 .tracking(2.5)
                                 .foregroundColor(.white.opacity(0.65))
-                            Text("WALKMAN STEREO CASSETTE")
+                            Text("STEREO CASSETTE DECK")
                                 .font(.system(size: 14.5, weight: .heavy, design: .rounded))
                                 .tracking(0.6)
                                 .foregroundColor(.white)

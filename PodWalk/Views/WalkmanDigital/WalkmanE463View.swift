@@ -83,13 +83,13 @@ struct WalkmanE463View: View {
                         .frame(height: screenH)
                         .padding(.horizontal, 18)
 
-                    // Iconic Metallic "W." Walkman Emblem below screen
+                    // Metallic "P." Retro Emblem below screen
                     HStack(spacing: 6) {
-                        Text("W.")
+                        Text("P.")
                             .font(.system(size: 16, weight: .black, design: .serif))
                             .italic()
                             .foregroundColor(.white.opacity(0.9))
-                        Text("NWZ-E463")
+                        Text("PW-463")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .tracking(1.6)
                             .foregroundColor(.white.opacity(0.55))
@@ -127,7 +127,7 @@ struct WalkmanE463View: View {
                                 Circle().fill(Color.black.opacity(0.45)).frame(width: 3, height: 3)
                             }
                         }
-                        Text("WALKMAN")
+                        Text("PODWALK")
                             .font(.system(size: 11, weight: .heavy, design: .rounded))
                             .tracking(3.2)
                             .foregroundColor(.white.opacity(0.72))
@@ -280,8 +280,8 @@ struct WalkmanE463View: View {
                 }
                 Spacer()
                 HStack(spacing: 4) {
-                    audioBadge("CLEAR STEREO")
-                    audioBadge("DSEE")
+                    audioBadge("HI-FI STEREO")
+                    audioBadge("24-BIT")
                 }
             }
             .padding(.horizontal, 12)
