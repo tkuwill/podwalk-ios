@@ -31,12 +31,21 @@
           "NSAppleMusicUsageDescription": "PodWalk accesses your Apple Music library to browse and play your songs, albums, artists, and playlists through retro hardware interfaces."
         }
       },
-      "version": "2.0.4",
-      "versionDate": "2026-12-23T06:46:24Z",
-      "versionDescription": "Tri-mode retro music player (Classic Wheel, Cassette Deck, Digital PW-463) with 3D Album Flow, 4 cassette shells, Side A/B flip, MyMood Channels, alphabet index bar, screensavers, embedded lyrics, physical HOLD switches, and full systemMusicPlayer Replay sync.",
-      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.4/PodWalk.ipa",
-      "size": 4419379,
+      "version": "2.0.5",
+      "versionDate": "2026-12-23T07:41:08Z",
+      "versionDescription": "v2.0.5: Clean remaining trademark strings and add auto-updating AltStore/SideStore source.json",
+      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.5/PodWalk.ipa",
+      "size": 4419390,
       "versions": [
+        {
+          "version": "2.0.5",
+          "buildVersion": "32",
+          "date": "2026-12-23T07:41:08Z",
+          "localizedDescription": "v2.0.5: Clean remaining trademark strings and add auto-updating AltStore/SideStore source.json",
+          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.5/PodWalk.ipa",
+          "size": 4419390,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.0.4",
           "buildVersion": "31",
