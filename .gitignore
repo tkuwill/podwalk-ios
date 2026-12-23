@@ -5,3 +5,12 @@ PodWalk.ipa
 .DS_Store
 xcuserdata/
 DerivedData/
+
+# Windows & Google Drive
+desktop.ini
+Thumbs.db
+.tmp.drivedownload/
+.tmp.driveupload/
+*.gdoc
+*.gsheet
+*.gslides
