@@ -25,6 +25,7 @@ final class AppleMusicManager: ObservableObject {
     @Published var moodChannels: [MyMoodChannel] = []
     @Published var isAnalyzingMoodChannels: Bool = false
     @Published var moodRefreshResultMessage: String? = nil
+    @Published var unanalyzedMoodSongCount: Int = 0
     @Published var activeMoodChannelKind: MyMoodChannelKind? = nil
     @Published var moodPreviewTracks: [MyMoodChannelKind: PodTrack] = [:]
 
@@ -68,10 +69,15 @@ final class AppleMusicManager: ObservableObject {
     private var preMoodSnapshot: PreMoodPlaybackSnapshot? = nil
     private var pendingRestorePreMoodOnNowPlaying: Bool = false
     private var moodRecentTrackIDs: [MyMoodChannelKind: Set<String>] = [:]
+    private var analyzedMoodSongIDs: Set<String> = []
+    private static let analyzedMoodIDsDefaultsKey = "pw_analyzedMoodSongIDs"
     private var pendingMoodPlayWorkItem: DispatchWorkItem? = nil
     private var isRefillingMoodQueue: Bool = false
 
     init() {
+        if let savedIDs = UserDefaults.standard.stringArray(forKey: Self.analyzedMoodIDsDefaultsKey) {
+            self.analyzedMoodSongIDs = Set(savedIDs)
+        }
         configureAudioSession()
         refreshAuthorizationStatus()
         setupNotifications()
@@ -288,6 +294,8 @@ final class AppleMusicManager: ObservableObject {
 
         isLoadingLibrary = true
         libraryStatusMessage = "正在背景同步 Apple Music 資料庫..."
+        let savedAnalyzedIDs = analyzedMoodSongIDs
+        let existingMoodEmpty = moodChannels.isEmpty
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let songsQuery = MPMediaQuery.songs()
@@ -331,7 +339,28 @@ final class AppleMusicManager: ObservableObject {
                 )
             }
 
-            let analyzedMoods = MyMoodEngine.analyze(songs: loadedSongs)
+            let loadedIDs = Set(loadedSongs.map { $0.id })
+
+            let shouldSeedInitialAnalysis = savedAnalyzedIDs.isEmpty
+            let songsForMood: [PodTrack]
+            let effectiveAnalyzedIDs: Set<String>
+            let unanalyzedCount: Int
+
+            if shouldSeedInitialAnalysis {
+                songsForMood = loadedSongs
+                effectiveAnalyzedIDs = loadedIDs
+                unanalyzedCount = 0
+            } else {
+                // Keep MyMood channels strictly on already-analyzed songs until user explicitly taps "Update Channels"
+                let alreadyAnalyzedSongs = loadedSongs.filter { savedAnalyzedIDs.contains($0.id) }
+                songsForMood = alreadyAnalyzedSongs.isEmpty ? loadedSongs : alreadyAnalyzedSongs
+                effectiveAnalyzedIDs = savedAnalyzedIDs.intersection(loadedIDs)
+                unanalyzedCount = loadedIDs.subtracting(savedAnalyzedIDs).count
+            }
+
+            let analyzedMoods: [MyMoodChannel]? = (existingMoodEmpty || shouldSeedInitialAnalysis)
+                ? MyMoodEngine.analyze(songs: songsForMood)
+                : nil
 
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -347,7 +376,14 @@ final class AppleMusicManager: ObservableObject {
                     self.albums = loadedAlbums
                     self.artists = loadedArtists
                     self.playlists = loadedPlaylists
-                    self.moodChannels = analyzedMoods
+                    if shouldSeedInitialAnalysis {
+                        self.analyzedMoodSongIDs = effectiveAnalyzedIDs
+                        UserDefaults.standard.set(Array(effectiveAnalyzedIDs), forKey: Self.analyzedMoodIDsDefaultsKey)
+                    }
+                    self.unanalyzedMoodSongCount = unanalyzedCount
+                    if let analyzedMoods {
+                        self.moodChannels = analyzedMoods
+                    }
                     if self.currentQueue.isEmpty {
                         self.currentQueue = loadedSongs
                         self.currentQueueCount = loadedSongs.count
@@ -435,12 +471,29 @@ final class AppleMusicManager: ObservableObject {
         isPlaying = false
     }
 
+    /// Lightweight check when entering MyMood Channels to detect any newly added Apple Music tracks
+    /// that haven't been analyzed into MyMood channels yet (without auto-updating the channels).
+    func checkUnanalyzedMoodSongs() {
+        guard !isDemoMode, authState == .authorized else { return }
+        let knownAnalyzed = analyzedMoodSongIDs
+        guard !knownAnalyzed.isEmpty else { return }
+
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let currentIDs = Set((MPMediaQuery.songs().items ?? []).map { String($0.persistentID) })
+            let unanalyzed = currentIDs.subtracting(knownAnalyzed).count
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.unanalyzedMoodSongCount = unanalyzed
+            }
+        }
+    }
+
     func refreshAndAnalyzeMoodChannels(language: AppLanguage = .zhHant) {
         guard !isAnalyzingMoodChannels else { return }
         isAnalyzingMoodChannels = true
         moodRefreshResultMessage = nil
         let startTime = Date()
-        let previousSongIDs = Set(songs.map { $0.id })
+        let previousAnalyzedIDs = analyzedMoodSongIDs.isEmpty ? Set(songs.map { $0.id }) : analyzedMoodSongIDs
 
         if isDemoMode || authState != .authorized {
             let sourceSongs = songs.isEmpty ? DemoCatalog.tracks : songs
@@ -450,6 +503,7 @@ final class AppleMusicManager: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     guard let self else { return }
                     self.moodChannels = analyzed
+                    self.unanalyzedMoodSongCount = 0
                     self.isAnalyzingMoodChannels = false
                     self.showMoodRefreshResult(L10n.moodRefreshResult(added: 0, total: sourceSongs.count, lang: language))
                 }
@@ -501,7 +555,7 @@ final class AppleMusicManager: ObservableObject {
 
             let analyzed = MyMoodEngine.analyze(songs: loadedSongs.isEmpty ? DemoCatalog.tracks : loadedSongs)
             let newSongIDs = Set(loadedSongs.map { $0.id })
-            let addedCount = newSongIDs.subtracting(previousSongIDs).count
+            let addedCount = newSongIDs.subtracting(previousAnalyzedIDs).count
             let delay = max(0, 0.85 - Date().timeIntervalSince(startTime))
 
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
@@ -511,9 +565,12 @@ final class AppleMusicManager: ObservableObject {
                     self.albums = loadedAlbums
                     self.artists = loadedArtists
                     self.playlists = loadedPlaylists
+                    self.analyzedMoodSongIDs = newSongIDs
+                    UserDefaults.standard.set(Array(newSongIDs), forKey: Self.analyzedMoodIDsDefaultsKey)
                     self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲、\(loadedPlaylists.count) 個歌單"
                 }
                 self.moodChannels = analyzed
+                self.unanalyzedMoodSongCount = 0
                 self.isAnalyzingMoodChannels = false
                 self.showMoodRefreshResult(L10n.moodRefreshResult(added: addedCount, total: loadedSongs.count, lang: language))
             }

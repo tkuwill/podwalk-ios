@@ -297,6 +297,19 @@ enum L10n {
         }
     }
 
+    static func moodUnanalyzedReminder(count: Int, lang: AppLanguage) -> String {
+        switch lang {
+        case .zhHant: return "偵測到 \(count) 首尚未分析的新歌，請按 OPTION 更新頻道"
+        case .en: return "\(count) unanalyzed \(count == 1 ? "song" : "songs") found — press OPTION to update"
+        case .ja: return "未解析の曲が \(count) 曲あります（OPTION でチャンネル更新）"
+        case .ko: return "미분석 곡 \(count)곡 발견 — OPTION으로 채널 업데이트"
+        case .fr: return "\(count) titres non analysés — OPTION pour mettre à jour"
+        case .de: return "\(count) neue Titel — OPTION zum Aktualisieren drücken"
+        case .ru: return "Найдено \(count) новых треков — нажмите OPTION"
+        case .es: return "\(count) canciones sin analizar — pulsa OPTION"
+        }
+    }
+
     private static let table: [L10nKey: [AppLanguage: String]] = [
         .modeWheel: [
             .zhHant: "轉盤機", .en: "Wheel", .ja: "ホイール", .ko: "휠",

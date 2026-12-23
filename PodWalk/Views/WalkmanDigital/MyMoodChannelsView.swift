@@ -98,6 +98,31 @@ struct MyMoodChannelsView: View {
                     Spacer()
                 }
                 .transition(.opacity)
+            } else if musicManager.unanalyzedMoodSongCount > 0 {
+                VStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(Color(hex: 0xFACC15))
+                        Text(L10n.moodUnanalyzedReminder(count: musicManager.unanalyzedMoodSongCount, lang: language))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(Color(hex: 0x10131A).opacity(0.92))
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(Color(hex: 0xFACC15).opacity(0.65), lineWidth: 1)
+                    )
+                    .padding(.top, 8)
+                    .padding(.horizontal, 10)
+                    Spacer()
+                }
+                .transition(.opacity)
             }
         }
     }

@@ -131,10 +131,10 @@ struct WalkmanE463View: View {
     @State private var showModeLockedToast: Bool = false
     @State private var modeLockedToastWorkItem: DispatchWorkItem? = nil
 
-    // Classic Sony Walkman physical HOLD lock switch state
+    // Classic Sony Walkman physical HOLD lock switch state (matches NWZ-E453 yellow status-bar [HOLD] blink)
     @State private var isHoldLocked: Bool = false
-    @State private var showHoldOverlay: Bool = false
-    @State private var holdOverlayWorkItem: DispatchWorkItem? = nil
+    @State private var isHoldStatusBlinkVisible: Bool = false
+    @State private var holdBlinkWorkItems: [DispatchWorkItem] = []
 
     // Standby screensaver & embedded lyrics scroll state
     @State private var lastInteractionDate: Date = Date()
@@ -361,8 +361,7 @@ struct WalkmanE463View: View {
             idleCheckTimer = nil
             modeLockedToastWorkItem?.cancel()
             modeLockedToastWorkItem = nil
-            holdOverlayWorkItem?.cancel()
-            holdOverlayWorkItem = nil
+            cancelHoldBlinkSequence()
         }
         .onChange(of: musicManager.currentTrack?.id) { _ in
             lyricsScrollLine = 0
@@ -436,8 +435,7 @@ struct WalkmanE463View: View {
                         stopAllHoldTimers()
                         triggerWalkmanHoldFlash(playHaptic: false)
                     } else {
-                        holdOverlayWorkItem?.cancel()
-                        showHoldOverlay = false
+                        cancelHoldBlinkSequence()
                     }
                 }
             } label: {
@@ -484,21 +482,46 @@ struct WalkmanE463View: View {
         return true
     }
 
+    private func cancelHoldBlinkSequence() {
+        for item in holdBlinkWorkItems {
+            item.cancel()
+        }
+        holdBlinkWorkItems.removeAll()
+        isHoldStatusBlinkVisible = false
+    }
+
     private func triggerWalkmanHoldFlash(playHaptic: Bool) {
         if playHaptic {
             HapticManager.shared.lockedBump(haptics: settings.hapticsEnabled)
         }
-        holdOverlayWorkItem?.cancel()
-        withAnimation(.easeOut(duration: 0.14)) {
-            showHoldOverlay = true
-        }
-        let work = DispatchWorkItem {
-            withAnimation(.easeOut(duration: 0.22)) {
-                showHoldOverlay = false
+        cancelHoldBlinkSequence()
+
+        // Authentic Sony Walkman NWZ-E453 yellow [HOLD] status-bar blink cadence
+        let schedule: [(delay: TimeInterval, visible: Bool)] = [
+            (0.00, true),
+            (0.32, false),
+            (0.56, true),
+            (0.88, false),
+            (1.12, true),
+            (1.50, false)
+        ]
+        var items: [DispatchWorkItem] = []
+        for step in schedule {
+            let work = DispatchWorkItem {
+                guard isHoldLocked else {
+                    isHoldStatusBlinkVisible = false
+                    return
+                }
+                isHoldStatusBlinkVisible = step.visible
+            }
+            items.append(work)
+            if step.delay == 0 {
+                work.perform()
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + step.delay, execute: work)
             }
         }
-        holdOverlayWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25, execute: work)
+        holdBlinkWorkItems = items
     }
 
     // MARK: - Top Utility Bar
@@ -587,31 +610,13 @@ struct WalkmanE463View: View {
                     isCompact: isCompact
                 )
                 .transition(.opacity)
-            }
-
-            if showHoldOverlay && isHoldLocked {
-                ZStack {
-                    Color.black.opacity(0.45)
-                    HStack(spacing: 8) {
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 16, weight: .black))
-                            .foregroundColor(Color(hex: 0xFACC15))
-                        Text("HOLD")
-                            .font(.system(size: 16, weight: .black, design: .monospaced))
-                            .tracking(2.4)
-                            .foregroundColor(.white)
+                .overlay(alignment: .topLeading) {
+                    if isHoldLocked && isHoldStatusBlinkVisible {
+                        sonyYellowHoldBadge
+                            .padding(.leading, 10)
+                            .padding(.top, 6)
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 12)
-                    .background(Color(hex: 0x0B0E14).opacity(0.94))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color(hex: 0xFACC15).opacity(0.75), lineWidth: 1.4)
-                    )
-                    .shadow(color: .black.opacity(0.65), radius: 12, x: 0, y: 4)
                 }
-                .transition(.opacity)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -626,11 +631,26 @@ struct WalkmanE463View: View {
         .shadow(color: .black.opacity(0.55), radius: 8, x: 0, y: 4)
     }
 
+    private var sonyYellowHoldBadge: some View {
+        Text("HOLD")
+            .font(.system(size: 8.5, weight: .black, design: .monospaced))
+            .tracking(0.4)
+            .foregroundColor(Color(hex: 0x111317))
+            .padding(.horizontal, 4.5)
+            .padding(.vertical, 1.5)
+            .background(Color(hex: 0xFACC15))
+            .cornerRadius(2)
+    }
+
     private var screenStatusBar: some View {
         HStack(spacing: 6) {
             Image(systemName: musicManager.isPlaying ? "play.fill" : "pause.fill")
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundColor(highlightAccent)
+
+            if isHoldLocked && isHoldStatusBlinkVisible {
+                sonyYellowHoldBadge
+            }
 
             Text(currentOptionPage?.title(lang) ?? currentPage.headerTitle(lang))
                 .font(.system(size: 11.5, weight: .bold))
@@ -638,20 +658,6 @@ struct WalkmanE463View: View {
                 .lineLimit(1)
 
             Spacer()
-
-            if isHoldLocked {
-                HStack(spacing: 2.5) {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 8.5, weight: .black))
-                    Text("HOLD")
-                        .font(.system(size: 7.5, weight: .black, design: .monospaced))
-                }
-                .foregroundColor(.black)
-                .padding(.horizontal, 4.5)
-                .padding(.vertical, 1.5)
-                .background(Color(hex: 0xFACC15))
-                .cornerRadius(3)
-            }
 
             Text(settings.e463EQ.rawValue)
                 .font(.system(size: 8.5, weight: .heavy, design: .monospaced))
@@ -2618,6 +2624,7 @@ struct WalkmanE463View: View {
         case 0:
             musicManager.savePreMoodPlaybackSnapshot()
             musicManager.ensureMoodChannelsReady()
+            musicManager.checkUnanalyzedMoodSongs()
             moodChannelIndex = 0
             pageStack = [.homeGrid, .myMoodChannels]
             // Rules 3 & 4: Entering MyMood Channels always starts playing the channel's song from the beginning
