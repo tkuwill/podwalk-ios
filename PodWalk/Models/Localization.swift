@@ -742,8 +742,8 @@ enum L10n {
             .fr: "Par album", .de: "Alben (eindeutig)", .ru: "По альбомам", .es: "Por álbum"
         ],
         .coverStyleConveyor: [
-            .zhHant: "實機輸送帶", .en: "Walkman Belt", .ja: "実機ベルト風", .ko: "워크맨 벨트",
-            .fr: "Ruban Walkman", .de: "Walkman-Band", .ru: "Лента Walkman", .es: "Cinta Walkman"
+            .zhHant: "3D 輸送帶", .en: "Conveyor Belt", .ja: "3Dベルト送り", .ko: "컨베이어 벨트",
+            .fr: "Ruban 3D", .de: "3D-Förderband", .ru: "3D-лента", .es: "Cinta 3D"
         ],
         .coverStyleCascade: [
             .zhHant: "卡片側疊", .en: "Card Cascade", .ja: "カード重なり", .ko: "카드 캐스케이드",
@@ -908,8 +908,8 @@ enum L10n {
             .fr: "▲▼ Défiler · BACK Retour", .de: "▲▼ Scrollen · BACK Zurück", .ru: "▲▼ Прокрутка · BACK Назад", .es: "▲▼ Desplazar · BACK Volver"
         ],
         .ipodCoverFlow: [
-            .zhHant: "Cover Flow", .en: "Cover Flow", .ja: "Cover Flow", .ko: "Cover Flow",
-            .fr: "Cover Flow", .de: "Cover Flow", .ru: "Cover Flow", .es: "Cover Flow"
+            .zhHant: "3D 唱片牆", .en: "Album Flow", .ja: "アルバムフロー", .ko: "앨범 플로우",
+            .fr: "Album Flow", .de: "Album Flow", .ru: "Album Flow", .es: "Album Flow"
         ],
         .ipodCoverFlowHint: [
             .zhHant: "轉動轉盤翻唱片 · 中間鍵看曲目", .en: "Spin wheel to flip · Center for tracks", .ja: "ホイールで選択 · 中央で曲一覧", .ko: "휠로 넘기기 · 중앙으로 트랙 보기",

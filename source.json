@@ -1,0 +1,64 @@
+{
+  "name": "PodWalk",
+  "identifier": "com.tkuwill.podwalk.source",
+  "subtitle": "Tri-Mode Retro Music Player for iOS",
+  "description": "Official AltStore & SideStore release source for PodWalk — Classic Wheel, Cassette Deck, and Digital PW-463 retro Apple Music player for iOS 16+.",
+  "iconURL": "https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/PodWalk/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "website": "https://github.com/tkuwill/podwalk-ios",
+  "tintColor": "#1E5CB3",
+  "featuredApps": [
+    "com.podwalk.app"
+  ],
+  "apps": [
+    {
+      "name": "PodWalk",
+      "bundleIdentifier": "com.podwalk.app",
+      "developerName": "tkuwill",
+      "subtitle": "Classic Wheel · Cassette Deck · Digital PW-463",
+      "localizedDescription": "PodWalk is a free, open-source, tri-mode retro portable music player for iOS 16.0+ that connects directly to your Apple Music library via Apple's native MediaPlayer framework (Lossless, Dolby Atmos, background playback, Lock Screen controls, and Apple Music Replay history sync).\n\n• Classic Wheel: Authentic non-touchscreen LCD, 3D Album Flow, polar-coordinate touch wheel with Taptic clicks, and physical orange HOLD lock switch.\n• Cassette Deck: Dual-reel animated cassette with 4 retro tape shells, handwritten mixtape label mode, and Side A/B 3D auto-reverse flip with synthesized mechanical clack audio.\n• Digital PW-463: MyMood 10-channel radio, 3D tilted conveyor belt cover scroll, alphabet index bar, idle clock/wave screensavers, embedded lyrics viewer, and physical HOLD lock switch.\n• Built-in Lo-Fi Demo Mode & 8 languages.\n\nPodWalk 是一款免費開源的三模式復古隨身聽 App（轉盤機／卡帶機／PW-463 數位隨身聽），支援 iOS 16+ 全尺寸 iPhone 螢幕與 8 國語言，透過系統原生引擎直接播放您的 Apple Music 資料庫。",
+      "iconURL": "https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/PodWalk/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+      "tintColor": "#1E5CB3",
+      "category": "entertainment",
+      "screenshots": [
+        "https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/docs/screenshots/classic-wheel-coverflow.jpg",
+        "https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/docs/screenshots/cassette-deck.jpg",
+        "https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/docs/screenshots/pw463-playing.jpg",
+        "https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/docs/screenshots/pw463-cover-belt.jpg"
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSAppleMusicUsageDescription": "PodWalk accesses your Apple Music library to browse and play your songs, albums, artists, and playlists through retro hardware interfaces."
+        }
+      },
+      "version": "2.0.4",
+      "versionDate": "2026-12-23T06:46:24Z",
+      "versionDescription": "Tri-mode retro music player (Classic Wheel, Cassette Deck, Digital PW-463) with 3D Album Flow, 4 cassette shells, Side A/B flip, MyMood Channels, alphabet index bar, screensavers, embedded lyrics, physical HOLD switches, and full systemMusicPlayer Replay sync.",
+      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.4/PodWalk.ipa",
+      "size": 4419379,
+      "versions": [
+        {
+          "version": "2.0.4",
+          "buildVersion": "31",
+          "date": "2026-12-23T06:46:24Z",
+          "localizedDescription": "Tri-mode retro music player (Classic Wheel, Cassette Deck, Digital PW-463) with 3D Album Flow, 4 cassette shells, Side A/B flip, MyMood Channels, alphabet index bar, screensavers, embedded lyrics, physical HOLD switches, and full systemMusicPlayer Replay sync.",
+          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.4/PodWalk.ipa",
+          "size": 4419379,
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ],
+  "news": [
+    {
+      "title": "PodWalk Official Source",
+      "identifier": "podwalk-source-launch",
+      "caption": "Install and automatically receive future PodWalk updates directly in AltStore Classic or SideStore.",
+      "date": "2026-12-23T07:30:00Z",
+      "tintColor": "#1E5CB3",
+      "imageURL": "https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/docs/screenshots/pw463-playing.jpg",
+      "notify": false,
+      "appID": "com.podwalk.app"
+    }
+  ]
+}

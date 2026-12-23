@@ -117,6 +117,73 @@ jobs:
           else
             gh release create "$TAG" "$IPA_FILE" \
               --title "PodWalk ${TAG}" \
-              --notes "Unsigned iOS 16+ IPA built via GitHub Actions. Download \`PodWalk.ipa\` directly and sideload with Sideloadly or SideStore." \
+              --notes "Unsigned iOS 16+ IPA built via GitHub Actions. Download \`PodWalk.ipa\` directly and sideload with Sideloadly, AltStore, or SideStore." \
               --latest
+          fi
+
+      - name: Update AltStore / SideStore source.json
+        run: |
+          set -euo pipefail
+          IPA_FILE="PodWalk.ipa"
+          PROJECT_YML="project.yml"
+          SOURCE_JSON="source.json"
+          if [ -f "retro-music-ios/PodWalk.ipa" ]; then
+            IPA_FILE="retro-music-ios/PodWalk.ipa"
+            PROJECT_YML="retro-music-ios/project.yml"
+            SOURCE_JSON="retro-music-ios/source.json"
+          fi
+
+          if [ ! -f "$SOURCE_JSON" ]; then
+            echo "source.json not found, skipping update"
+            exit 0
+          fi
+
+          VERSION=$(grep -E 'MARKETING_VERSION:' "$PROJECT_YML" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          BUILD_VERSION=$(grep -E 'CURRENT_PROJECT_VERSION:' "$PROJECT_YML" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          IPA_SIZE=$(stat -f%z "$IPA_FILE")
+          RELEASE_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/PodWalk.ipa"
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+
+          python3 - "$SOURCE_JSON" "$VERSION" "$BUILD_VERSION" "$IPA_SIZE" "$RELEASE_DATE" "$DOWNLOAD_URL" "$COMMIT_MSG" <<'PYEOF'
+          import json, sys
+
+          path, ver, build_ver, size_str, date_str, url, desc = sys.argv[1:8]
+          size = int(size_str)
+
+          with open(path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          app = data["apps"][0]
+          app["version"] = ver
+          app["versionDate"] = date_str
+          app["versionDescription"] = desc
+          app["downloadURL"] = url
+          app["size"] = size
+
+          new_entry = {
+              "version": ver,
+              "buildVersion": build_ver,
+              "date": date_str,
+              "localizedDescription": desc,
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "16.0"
+          }
+
+          versions = [v for v in app.get("versions", []) if v.get("version") != ver]
+          versions.insert(0, new_entry)
+          app["versions"] = versions[:10]
+
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PYEOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet "$SOURCE_JSON"; then
+            git add "$SOURCE_JSON"
+            git commit -m "chore: Update AltStore/SideStore source.json for v${VERSION} [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
