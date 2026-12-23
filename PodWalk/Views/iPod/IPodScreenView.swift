@@ -39,6 +39,7 @@ struct IPodMenuRow: Identifiable {
     let hasDisclosure: Bool
     let badge: String?
     let previewTrack: PodTrack?
+    let trackID: String?
 
     init(
         id: String,
@@ -46,7 +47,8 @@ struct IPodMenuRow: Identifiable {
         subtitle: String? = nil,
         hasDisclosure: Bool = true,
         badge: String? = nil,
-        previewTrack: PodTrack? = nil
+        previewTrack: PodTrack? = nil,
+        trackID: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -54,6 +56,7 @@ struct IPodMenuRow: Identifiable {
         self.hasDisclosure = hasDisclosure
         self.badge = badge
         self.previewTrack = previewTrack
+        self.trackID = trackID
     }
 }
 
@@ -235,7 +238,13 @@ struct IPodScreenView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                             let isSelected = (index == selectedIndex)
+                            let isCurrentlyPlaying = musicManager.isPlaying
+                                && row.trackID != nil
+                                && row.trackID == musicManager.currentTrack?.id
                             HStack(spacing: 6) {
+                                if isCurrentlyPlaying {
+                                    NowPlayingIndicatorBadge(size: 14)
+                                }
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(row.title)
                                         .font(.system(size: 14, weight: isSelected ? .bold : .medium))

@@ -94,11 +94,15 @@ struct WalkmanLibrarySheet: View {
 
                     case .songs:
                         ForEach(Array(filteredSongs.enumerated()), id: \.element.id) { index, track in
+                            let isCurrentlyPlaying = musicManager.isPlaying && musicManager.currentTrack?.id == track.id
                             Button {
                                 musicManager.play(tracks: filteredSongs, startingAt: index)
                                 dismiss()
                             } label: {
-                                HStack {
+                                HStack(spacing: 8) {
+                                    if isCurrentlyPlaying {
+                                        NowPlayingIndicatorBadge(size: 16)
+                                    }
                                     ArtworkView(track: track, size: 40, cornerRadius: 5)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(track.title)
@@ -135,15 +139,21 @@ struct WalkmanLibrarySheet: View {
     private func trackListView(title: String, tracks: [PodTrack]) -> some View {
         List {
             ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
+                let isCurrentlyPlaying = musicManager.isPlaying && musicManager.currentTrack?.id == track.id
                 Button {
                     musicManager.play(tracks: tracks, startingAt: index)
                     dismiss()
                 } label: {
                     HStack {
-                        Text("\(index + 1)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundColor(.secondary)
-                            .frame(width: 24)
+                        if isCurrentlyPlaying {
+                            NowPlayingIndicatorBadge(size: 16)
+                                .frame(width: 24)
+                        } else {
+                            Text("\(index + 1)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundColor(.secondary)
+                                .frame(width: 24)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(track.title)
                                 .font(.subheadline.weight(.semibold))

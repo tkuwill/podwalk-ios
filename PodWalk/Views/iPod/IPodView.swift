@@ -131,7 +131,7 @@ struct IPodView: View {
             }
         case .playlistTracks(let playlist):
             return playlist.tracks.map {
-                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.artist, hasDisclosure: false)
+                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.artist, hasDisclosure: false, trackID: $0.id)
             }
         case .artists:
             return musicManager.artists.map {
@@ -139,7 +139,7 @@ struct IPodView: View {
             }
         case .artistTracks(let artist):
             return artist.tracks.map {
-                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.album, hasDisclosure: false)
+                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.album, hasDisclosure: false, trackID: $0.id)
             }
         case .albums:
             return musicManager.albums.map {
@@ -147,11 +147,11 @@ struct IPodView: View {
             }
         case .albumTracks(let album):
             return album.tracks.map {
-                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.duration.formattedMMSS, hasDisclosure: false)
+                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.duration.formattedMMSS, hasDisclosure: false, trackID: $0.id)
             }
         case .songs:
             return musicManager.songs.map {
-                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.artist, hasDisclosure: false)
+                IPodMenuRow(id: $0.id, title: $0.title, subtitle: $0.artist, hasDisclosure: false, trackID: $0.id)
             }
         case .settings:
             let sleepText = musicManager.sleepTimerMinutes.map { L10n.minutes($0, lang) } ?? L10n.t(.off, lang)

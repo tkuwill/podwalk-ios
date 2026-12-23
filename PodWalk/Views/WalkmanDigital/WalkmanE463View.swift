@@ -1039,24 +1039,25 @@ struct WalkmanE463View: View {
         let id: String
         let title: String
         let subtitle: String?
+        let trackID: String?
     }
 
     private var currentListItems: [E463ListItem] {
         switch currentPage {
         case .playlists:
-            return musicManager.playlists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: L10n.tracksCount($0.tracks.count, lang)) }
+            return musicManager.playlists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: L10n.tracksCount($0.tracks.count, lang), trackID: nil) }
         case .playlistTracks(let p):
-            return p.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.artist) }
+            return p.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.artist, trackID: $0.id) }
         case .albums:
-            return musicManager.albums.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.artist) }
+            return musicManager.albums.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.artist, trackID: nil) }
         case .albumTracks(let a):
-            return a.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.duration.formattedMMSS) }
+            return a.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.duration.formattedMMSS, trackID: $0.id) }
         case .artists:
-            return musicManager.artists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: L10n.tracksCount($0.tracks.count, lang)) }
+            return musicManager.artists.map { E463ListItem(id: $0.id, title: $0.name, subtitle: L10n.tracksCount($0.tracks.count, lang), trackID: nil) }
         case .artistTracks(let a):
-            return a.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.album) }
+            return a.tracks.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.album, trackID: $0.id) }
         case .songs:
-            return musicManager.songs.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.artist) }
+            return musicManager.songs.map { E463ListItem(id: $0.id, title: $0.title, subtitle: $0.artist, trackID: $0.id) }
         default:
             return []
         }
@@ -1083,7 +1084,13 @@ struct WalkmanE463View: View {
                             LazyVStack(spacing: 2) {
                                 ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
                                     let isSelected = (idx == safeIdx)
-                                    HStack {
+                                    let isCurrentlyPlaying = musicManager.isPlaying
+                                        && item.trackID != nil
+                                        && item.trackID == musicManager.currentTrack?.id
+                                    HStack(spacing: 8) {
+                                        if isCurrentlyPlaying {
+                                            NowPlayingIndicatorBadge(size: 15)
+                                        }
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(item.title)
                                                 .font(.system(size: 13, weight: isSelected ? .bold : .medium))
