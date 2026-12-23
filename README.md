@@ -8,11 +8,16 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/classic-wheel-menu.jpg" width="18%" alt="Classic Wheel Split Menu" />
-  <img src="docs/screenshots/classic-wheel-playing.jpg" width="18%" alt="Classic Wheel Now Playing" />
-  <img src="docs/screenshots/cassette-deck.jpg" width="18%" alt="Cassette Deck" />
-  <img src="docs/screenshots/pw463-playing.jpg" width="18%" alt="Digital PW-463 Now Playing" />
-  <img src="docs/screenshots/pw463-cover-waterfall.jpg" width="18%" alt="Digital PW-463 Cover Scroll Waterfall" />
+  <img src="docs/screenshots/classic-wheel-coverflow.jpg" width="23%" alt="Classic Wheel 3D Cover Flow & HOLD Switch" />
+  <img src="docs/screenshots/classic-wheel-menu.jpg" width="23%" alt="Classic Wheel Split Menu" />
+  <img src="docs/screenshots/cassette-deck.jpg" width="23%" alt="Cassette Deck Crystal Clear Shell & Side B" />
+  <img src="docs/screenshots/pw463-playing.jpg" width="23%" alt="Digital PW-463 Now Playing" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/pw463-mymood.jpg" width="23%" alt="Digital PW-463 MyMood Channels" />
+  <img src="docs/screenshots/pw463-cover-belt.jpg" width="23%" alt="Digital PW-463 3D Walkman Conveyor Cover Scroll" />
+  <img src="docs/screenshots/pw463-songs-index.jpg" width="23%" alt="Digital PW-463 All Songs Index Bar, Green Badge & HOLD" />
+  <img src="docs/screenshots/pw463-screensaver.jpg" width="23%" alt="Digital PW-463 Classic Wave Screensaver" />
 </p>
 
 ---
@@ -37,16 +42,22 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
 ### Three Retro Modes (One-Tap Top Switcher)
 
 1. **Classic Wheel**
-   - Authentic non-touchscreen LCD display: 100% operated via the Click Wheel (with fast-spin velocity acceleration, vertical scrollbar indicator, split-screen artwork preview, and Now Playing scrub mode).
-   - High-precision polar-coordinate touch wheel (`atan2`) with dead-zone protection, Taptic Engine tick feedback, and optional classic click sounds.
+   - Authentic non-touchscreen LCD display driven 100% by the Click Wheel: **3D Cover Flow** album carousel with reflective floor, split-screen root menu, **deterministic hardware viewport lists** (zero scroll-from-top jumps when pressing `MENU`, instant top ↔ bottom wrap-around, green Now Playing badge across all lists), and Now Playing scrub mode.
+   - Top-edge **physical orange `HOLD` slider switch** that locks all Click Wheel inputs and displays a status-bar lock badge.
+   - High-precision polar-coordinate touch wheel (`atan2`) with velocity acceleration, dead-zone protection, Taptic Engine tick feedback, and optional classic click sounds.
    - Three chassis finishes: **Classic Silver**, **Obsidian Black**, and **Black/Red Edition**.
 2. **Cassette Deck**
-   - Realistic dual-reel animated cassette: left and right magnetic tape rolls dynamically shift size with playback progress.
-   - Backlit digital LCD readout with tactile mechanical deck buttons (`REW`, `PLAY/PAUSE`, `FF`, `STOP` restarting cleanly from `0:00`, `Library`) and heavy haptic feedback.
-   - Three deck styles: **1979 Classic Blue/Silver**, **Gunmetal Titanium**, and **Amber Nightglow**.
+   - Realistic dual-reel animated cassette with **4 retro cassette shells** (**Type I Normal Bias**, **Type II Chrome**, **Type IV Black & Gold Metal**, and **90s Crystal Clear**) plus toggleable **Handwritten Mixtape Label** (with ruled notebook lines) or **Clean Font**.
+   - **Auto-Reverse `FLIP A/B`** Easter egg with **3D cassette flip animation**, synthesized **metallic mechanical "KA-CLACK!" sound** & dual-stage haptics, reversed reel motion, and Side A / Side B queue jumping.
+   - Backlit digital LCD readout with tactile mechanical deck buttons (`REW`, `PLAY/PAUSE`, `FF`, `STOP` restarting cleanly from `0:00`, `Library`) and three deck styles: **1979 Classic Blue/Silver**, **Gunmetal Titanium**, and **Amber Nightglow**.
 3. **Digital PW-463**
-   - Authentic non-touchscreen glossy dark display operated 100% by hardware controls: **3×3 Home Grid**, **MyMood Channels** (10-channel time-of-day & mood radio with `▲`/`▼` switching, right-edge 10-dot indicator, golden directional triangles, and `OPTION → Update Channels` library re-analysis), **12-band live spectrum visualizer**, **hierarchical Walkman OPTION menus**, **long-press `◀◀` / `▶▶` fast-forward/rewind**, and customizable **`▲` / `▼` Cover Scroll** (choose **Unique Albums** with `BACK → Album Tracks` or **Songs**, toggle **Track Info Text**, and switch between the **Real Walkman 3D Tilted Belt** and **Card Cascade** styles).
-   - Anodized metallic body (**Deep Blue**, **Obsidian Black**, **Crimson Red**) with progressive long-press list acceleration and vertical scrollbar indicator.
+   - Authentic non-touchscreen glossy dark display operated 100% by hardware controls:
+     - **MyMood Channels**: 10-channel time-of-day & mood radio (`▲`/`▼` seamless looping strip, right-edge 10-dot rail, golden triangles, mode-switch lock while inside channels, automatic pre-mood track & timestamp resume on exit, and `OPTION → Update Channels` with unanalyzed new-song detection).
+     - **Dual-Style `▲`/`▼` Cover Scroll**: Switch between **Real Walkman 3D Tilted Conveyor Belt** and **Card Cascade**, **Unique Albums** (`BACK → Album Tracks`) or **Songs**, and optional **Track Info Text**.
+     - **Hardware Lists & Alphabet Index Bar**: Top `◀ A · B · C · etc. ▶` quick-jump section bar on Songs / Albums / Artists (`◀`/`▶` jumps letter buckets), deterministic hardware viewport (preserves exact row position on `BACK`), wrap-around navigation, and classic Walkman green Now Playing badge (visible while playing or paused across all lists).
+     - **Standby Screensaver & Embedded Lyrics**: Idle **Retro Digital Clock** or **Classic Flowing Wave** screensaver (wake on any button) + hardware-scrolled **Embedded Lyrics** viewer (`MPMediaItem.lyrics`).
+     - **Physical `HOLD` Lock Switch**: Top slider revealing an always-visible yellow `HOLD` status-bar badge that blinks on locked button presses.
+     - **Background / Lock-Screen Sleep Timer**, **12-band live spectrum visualizer**, **hierarchical Walkman `OPTION` menu**, **long-press `◀◀`/`▶▶` fast seek**, and 3 anodized finishes (**Deep Blue**, **Obsidian Black**, **Crimson Red**).
    - *Note: Because iOS does not allow third-party apps to intercept Apple Music audio streams, the on-screen EQ badge is a nostalgic visual indicator. To adjust real Apple Music EQ, go to iPhone **Settings → Apps → Music → EQ**.*
 
 ### Smooth Performance & Built-In Demo Audio
@@ -94,16 +105,22 @@ It connects directly to your Apple Music library via iOS's native `MediaPlayer` 
 ### 三大復古模式（頂部一鍵切換）
 
 1. **Classic Wheel（轉盤機模式）**
-   - 還原純硬體非觸控 LCD 螢幕：100% 透過底部轉盤與按鍵操作（支援快速旋轉加速、右側垂直捲軸指示器、主選單左右分割封面預覽、正在播放進度拉動模式）。
-   - 高精度極座標旋轉盤（`atan2`）+ 防誤觸死區保護 + Taptic Engine 逐格震動回饋 + 可選轉盤音效。
-   - 支援三款機身配色：**經典銀**、**曜石黑**、**黑紅特別版**。
+   - 還原純硬體非觸控 LCD 螢幕，100% 由轉盤操控：支援經典黑底倒影 **3D Cover Flow 橫向翻唱片**、主選單左右分割封面預覽、**真硬體視窗清單**（按 `MENU` 返回上一頁零跳動原位還原、頂底循環跳轉、跨所有清單常駐 Walkman 綠色播放標誌）與正在播放進度拉動模式。
+   - 螢幕頂緣配備經典**橘色實體 `HOLD` 鎖定開關**，推上後鎖住轉盤防誤觸並在狀態列顯示鎖頭。
+   - 高精度極座標旋轉盤（`atan2`）＋快速旋轉加速＋防誤觸死區保護＋Taptic Engine 逐格震動回饋與可選轉盤音效。
+   - 三款機身配色：**經典銀**、**曜石黑**、**黑紅特別版**。
 2. **Cassette Deck（卡帶機模式）**
-   - 擬真雙軸轉動卡帶動畫：左右捲軸依歌曲進度自動變化磁帶捲量。
-   - 背光數位 LCD 螢幕 + 機械按鍵下壓手感與重擊震動回饋（`REW`、`PLAY/PAUSE`、`FF`、`STOP` 停止並從頭播放、`選歌`）。
-   - 支援三款機身風格：**1979 經典藍銀**、**鈦灰金屬**、**黑金夜光**。
+   - 擬真雙軸轉動卡帶動畫，內建 **4 款經典磁帶殼樣式**（**Type I 鐵帶**、**Type II 鉻帶**、**Type IV 黑金金屬帶**、**90 年代透明冰晶殼**），並可一鍵切換 **手寫磁帶貼紙（附藍線筆記本橫線）** 或 **標準字體**。
+   - **Side A / Side B 翻面（Auto-Reverse）彩蛋**：按下 `翻面` 觸發 **3D 卡帶翻轉動畫**、**即時合成三段式金屬機械「喀—嚓！」音效**與雙段震動，反轉帶輪並跳至歌單另一面播放。
+   - 背光數位 LCD 螢幕＋機械按鍵手感（`REW`、`PLAY/PAUSE`、`FF`、`STOP` 歸零從頭播、`選歌`），支援三款機身風格：**1979 經典藍銀**、**鈦灰金屬**、**黑金夜光**。
 3. **Digital PW-463（數位隨身聽模式）**
-   - 還原純硬體非觸控高對比深色螢幕，100% 透過底部按鍵操作：支援 **3×3 九宮格主選單**、**MyMood Channels／我的心情**（10 個時段與情境頻道，含右側 10 圓點指示列、上下金色三角形、`▲`/`▼` 切換與 `OPTION → 更新頻道` 自動掃描新歌分類）、**12 段動態頻譜條**、**Walkman 階層式 `OPTION` 設定選單**、**長按 `◀◀` / `▶▶` 快退快轉**，以及可自由客製的 **`▲` / `▼` 專輯封面瀏覽**（可切換**逐張專輯不重複**且按 `BACK` 顯示該專輯歌曲／**逐首歌曲**、**曲目文字開關**，以及**實機立體輸送帶**／**卡片側疊**雙風格）。
-   - 陽極氧化金屬機身（**PW-463 寶藍 / 曜石黑 / 魅惑紅**）搭配漸進加速清單捲動與右側垂直捲軸指示器。
+   - 還原純硬體非觸控高對比深色螢幕，100% 由實體按鍵操作：
+     - **MyMood Channels／我的心情**：10 個時段與情境頻道（無縫上下循環滑動、右側 10 圓點指示列、金色三角形、頻道內自動鎖定模式切換、退出時自動記憶並斷點接續進頻道前的歌與秒數，並分離曲庫同步與頻道分析——偵測未分析新歌自動跳提醒，按 `OPTION → 更新頻道` 手動分析入列）。
+     - **雙風格 `▲`/`▼` 專輯封面瀏覽**：可自由切換**實機 3D 立體輸送帶**／**卡片側疊**、**逐張專輯不重複**（按 `BACK` 顯示該專輯所有歌曲）／**逐首歌曲**，以及**曲目文字開關**。
+     - **實機字母索引列與真硬體視窗清單**：全部歌曲／專輯／歌手頂部配備金色 **`◀ A · B · C · etc. ▶`** 首字跳轉條（按 `◀`/`▶` 快速跨區），返回上一頁第一幀直接停在原位、頂底循環跳轉，並於所有歌曲清單左側顯示 Walkman 經典綠色播放方塊（播放與暫停皆常駐顯示）。
+     - **待機螢幕保護與內嵌歌詞**：閒置自動進入 **復古時鐘** 或 **經典波紋** 待機畫面（按任意鍵喚醒），並支援透過 `OPTION → 顯示歌詞` 讀取本機內嵌歌詞（`MPMediaItem.lyrics`）以 `▲▼` 捲動閱讀。
+     - **實體 `HOLD` 鎖定開關**：開啟後狀態列標題右側常駐顯示 Sony 經典亮黃 **`HOLD`** 方塊，鎖定中誤按任何按鍵會閃爍提醒並攔截操作。
+     - 支援**鎖定畫面／背景倒數睡眠定時器**、**12 段動態頻譜條**、**階層式 `OPTION` 選單**、**長按 `◀◀`/`▶▶` 快退快轉**與三款陽極金屬配色（**寶藍／曜石黑／魅惑紅**）。
    - *註：因 iOS 系統不開放第三方 App 攔截 Apple Music 串流音訊，畫面上的 EQ 徽章僅為懷舊視覺顯示；如需調整 Apple Music 實際等化器，請至 iPhone「設定 → App → 音樂 → 等化器」。*
 
 ### 防卡死與內建試聽引擎
