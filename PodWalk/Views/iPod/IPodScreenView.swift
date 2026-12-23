@@ -66,9 +66,9 @@ struct IPodScreenView: View {
     let page: IPodMenuPage
     let rows: [IPodMenuRow]
     let selectedIndex: Int
+    let windowStart: Int
     let isScrubbing: Bool
-
-    @State private var lastScrolledIndex: Int = 0
+    let onVisibleRowCountChange: (Int) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -233,102 +233,98 @@ struct IPodScreenView: View {
     }
 
     private var listScrollView: some View {
-        let showScrollbar = (page != .root && rows.count > 6)
-        return ZStack(alignment: .trailing) {
-            ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            let isSelected = (index == selectedIndex)
-                            let isCurrentlyPlaying = musicManager.isPlaying
-                                && row.trackID != nil
-                                && row.trackID == musicManager.currentTrack?.id
-                            HStack(spacing: 6) {
-                                if isCurrentlyPlaying {
-                                    NowPlayingIndicatorBadge(size: 14)
-                                }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(row.title)
-                                        .font(.system(size: 14, weight: isSelected ? .bold : .medium))
-                                        .foregroundColor(isSelected ? .white : .black)
+        GeometryReader { geo in
+            let hasSubtitles = rows.contains { $0.subtitle != nil && !($0.subtitle?.isEmpty ?? true) }
+            let targetRowH: CGFloat = hasSubtitles ? 36 : 29
+            let visibleCount = max(4, Int(floor(geo.size.height / targetRowH)))
+            let showScrollbar = (page != .root && rows.count > visibleCount)
+            let safeIdx = rows.isEmpty ? 0 : max(0, min(selectedIndex, rows.count - 1))
+            let startIdx = HardwareViewportMath.adjustedWindowStart(
+                currentStart: windowStart,
+                selectedIndex: safeIdx,
+                visibleCount: visibleCount,
+                totalCount: rows.count
+            )
+            let endIdx = min(rows.count, startIdx + visibleCount)
+            let exactRowH: CGFloat = rows.count > visibleCount
+                ? geo.size.height / CGFloat(visibleCount)
+                : targetRowH
+
+            ZStack(alignment: .trailing) {
+                VStack(spacing: 0) {
+                    ForEach(startIdx..<endIdx, id: \.self) { index in
+                        let row = rows[index]
+                        let isSelected = (index == safeIdx)
+                        let isCurrentlyPlaying = musicManager.isPlaying
+                            && row.trackID != nil
+                            && row.trackID == musicManager.currentTrack?.id
+                        HStack(spacing: 6) {
+                            if isCurrentlyPlaying {
+                                NowPlayingIndicatorBadge(size: 14)
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(row.title)
+                                    .font(.system(size: 14, weight: isSelected ? .bold : .medium))
+                                    .foregroundColor(isSelected ? .white : .black)
+                                    .lineLimit(1)
+                                if let sub = row.subtitle, !sub.isEmpty {
+                                    Text(sub)
+                                        .font(.system(size: 10.5))
+                                        .foregroundColor(isSelected ? .white.opacity(0.85) : Color(hex: 0x6B7280))
                                         .lineLimit(1)
-                                    if let sub = row.subtitle, !sub.isEmpty {
-                                        Text(sub)
-                                            .font(.system(size: 10.5))
-                                            .foregroundColor(isSelected ? .white.opacity(0.85) : Color(hex: 0x6B7280))
-                                            .lineLimit(1)
-                                    }
-                                }
-                                Spacer(minLength: 4)
-                                if let badge = row.badge {
-                                    Text(badge)
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundColor(isSelected ? .white.opacity(0.95) : Color(hex: 0x6B7280))
-                                        .lineLimit(1)
-                                }
-                                if row.hasDisclosure {
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(isSelected ? .white : Color(hex: 0x9CA3AF))
                                 }
                             }
-                            .padding(.leading, 10)
-                            .padding(.trailing, showScrollbar ? 16 : 10)
-                            .padding(.vertical, row.subtitle == nil ? 7 : 5)
-                            .background(
-                                Group {
-                                    if isSelected {
-                                        LinearGradient(
-                                            colors: [Color(hex: 0x4EA1FF), Color(hex: 0x1C68D8)],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    } else {
-                                        Color.clear
-                                    }
+                            Spacer(minLength: 4)
+                            if let badge = row.badge {
+                                Text(badge)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(isSelected ? .white.opacity(0.95) : Color(hex: 0x6B7280))
+                                    .lineLimit(1)
+                            }
+                            if row.hasDisclosure {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(isSelected ? .white : Color(hex: 0x9CA3AF))
+                            }
+                        }
+                        .padding(.leading, 10)
+                        .padding(.trailing, showScrollbar ? 16 : 10)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: exactRowH)
+                        .background(
+                            Group {
+                                if isSelected {
+                                    LinearGradient(
+                                        colors: [Color(hex: 0x4EA1FF), Color(hex: 0x1C68D8)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                } else {
+                                    Color.clear
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
+                    Spacer(minLength: 0)
                 }
-                .id(page)
-                .onAppear {
-                    lastScrolledIndex = selectedIndex
-                    guard selectedIndex >= 0 && selectedIndex < rows.count else { return }
-                    let targetId = rows[selectedIndex].id
-                    proxy.scrollTo(targetId, anchor: .center)
-                    DispatchQueue.main.async {
-                        proxy.scrollTo(targetId, anchor: .center)
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
-                        proxy.scrollTo(targetId, anchor: .center)
-                    }
-                }
-                .onChange(of: selectedIndex) { newValue in
-                    let jumpDistance = abs(newValue - lastScrolledIndex)
-                    lastScrolledIndex = newValue
-                    guard newValue >= 0 && newValue < rows.count else { return }
-                    let targetId = rows[newValue].id
-                    proxy.scrollTo(targetId, anchor: .center)
-                    if jumpDistance > 10 {
-                        DispatchQueue.main.async {
-                            proxy.scrollTo(targetId, anchor: .center)
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
-                            proxy.scrollTo(targetId, anchor: .center)
-                        }
-                    }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                .clipped()
+
+                if showScrollbar {
+                    RetroVerticalScrollbar(
+                        totalCount: rows.count,
+                        currentIndex: safeIdx,
+                        visibleCount: visibleCount,
+                        theme: .classicIPod,
+                        onScrubIndex: { _ in }
+                    )
                 }
             }
-
-            if showScrollbar {
-                RetroVerticalScrollbar(
-                    totalCount: rows.count,
-                    currentIndex: selectedIndex,
-                    visibleCount: 8,
-                    theme: .classicIPod,
-                    onScrubIndex: { _ in }
-                )
+            .onAppear {
+                onVisibleRowCountChange(visibleCount)
+            }
+            .onChange(of: visibleCount) { newVal in
+                onVisibleRowCountChange(newVal)
             }
         }
     }

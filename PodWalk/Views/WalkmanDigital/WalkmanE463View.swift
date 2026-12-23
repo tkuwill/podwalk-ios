@@ -95,12 +95,15 @@ struct WalkmanE463View: View {
     @State private var gridIndex: Int = 4
     @State private var listIndex: Int = 0
     @State private var savedPageIndices: [E463ScreenPage: Int] = [:]
-    @State private var lastScrolledListIndex: Int = 0
+    @State private var savedPageWindowStarts: [E463ScreenPage: Int] = [:]
+    @State private var listVisibleCount: Int = 6
     @State private var moodChannelIndex: Int = 0
 
     // Authentic Walkman hierarchical OPTION menu stack (100% hardware-button controlled)
     @State private var optionStack: [E463OptionPage] = []
     @State private var optionSelectionStack: [Int] = []
+    @State private var optionWindowStartStack: [Int] = []
+    @State private var optionVisibleCount: Int = 6
 
     // Cover Scroll / Walkman Conveyor & Card Cascade state
     @State private var coverScrollIndex: Int = 0
@@ -1080,94 +1083,91 @@ struct WalkmanE463View: View {
                         .foregroundColor(.white.opacity(0.7))
                 }
             } else {
-                ZStack(alignment: .trailing) {
-                    ScrollViewReader { proxy in
-                        ScrollView(.vertical, showsIndicators: false) {
-                            LazyVStack(spacing: 2) {
-                                ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
-                                    let isSelected = (idx == safeIdx)
-                                    let isCurrentlyPlaying = musicManager.isPlaying
-                                        && item.trackID != nil
-                                        && item.trackID == musicManager.currentTrack?.id
-                                    HStack(spacing: 8) {
-                                        if isCurrentlyPlaying {
-                                            NowPlayingIndicatorBadge(size: 15)
-                                        }
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(item.title)
-                                                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                                                .foregroundColor(.white)
+                GeometryReader { geo in
+                    let verticalPad: CGFloat = 4
+                    let rowSpacing: CGFloat = 2
+                    let targetRowH: CGFloat = 43
+                    let usableH = max(44, geo.size.height - verticalPad * 2)
+                    let visibleCount = max(3, Int(floor((usableH + rowSpacing) / (targetRowH + rowSpacing))))
+                    let showScrollbar = items.count > visibleCount
+                    let fallbackStart = max(0, min(safeIdx - visibleCount / 2, max(0, items.count - visibleCount)))
+                    let startIdx = HardwareViewportMath.adjustedWindowStart(
+                        currentStart: savedPageWindowStarts[currentPage] ?? fallbackStart,
+                        selectedIndex: safeIdx,
+                        visibleCount: visibleCount,
+                        totalCount: items.count
+                    )
+                    let endIdx = min(items.count, startIdx + visibleCount)
+                    let exactRowH: CGFloat = items.count > visibleCount
+                        ? (usableH - CGFloat(visibleCount - 1) * rowSpacing) / CGFloat(visibleCount)
+                        : targetRowH
+
+                    ZStack(alignment: .trailing) {
+                        VStack(spacing: rowSpacing) {
+                            ForEach(startIdx..<endIdx, id: \.self) { idx in
+                                let item = items[idx]
+                                let isSelected = (idx == safeIdx)
+                                let isCurrentlyPlaying = musicManager.isPlaying
+                                    && item.trackID != nil
+                                    && item.trackID == musicManager.currentTrack?.id
+                                HStack(spacing: 8) {
+                                    if isCurrentlyPlaying {
+                                        NowPlayingIndicatorBadge(size: 15)
+                                    }
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(item.title)
+                                            .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                                            .foregroundColor(.white)
+                                            .lineLimit(1)
+                                        if let sub = item.subtitle, !sub.isEmpty {
+                                            Text(sub)
+                                                .font(.system(size: 10))
+                                                .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
                                                 .lineLimit(1)
-                                            if let sub = item.subtitle, !sub.isEmpty {
-                                                Text(sub)
-                                                    .font(.system(size: 10))
-                                                    .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
-                                                    .lineLimit(1)
-                                            }
-                                        }
-                                        Spacer()
-                                        if isSelected {
-                                            Image(systemName: "play.fill")
-                                                .font(.system(size: 9))
-                                                .foregroundColor(.white)
                                         }
                                     }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
-                                    )
-                                }
-                            }
-                            .padding(.vertical, 4)
-                            .padding(.leading, 6)
-                            .padding(.trailing, items.count > 5 ? 16 : 6)
-                        }
-                        .id(currentPage)
-                        .onAppear {
-                            lastScrolledListIndex = safeIdx
-                            guard safeIdx >= 0 && safeIdx < items.count else { return }
-                            let targetId = items[safeIdx].id
-                            proxy.scrollTo(targetId, anchor: .center)
-                            DispatchQueue.main.async {
-                                proxy.scrollTo(targetId, anchor: .center)
-                            }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
-                                proxy.scrollTo(targetId, anchor: .center)
-                            }
-                        }
-                        .onChange(of: listIndex) { newValue in
-                            let jumpDistance = abs(newValue - lastScrolledListIndex)
-                            lastScrolledListIndex = newValue
-                            guard newValue >= 0 && newValue < items.count else { return }
-                            let targetId = items[newValue].id
-                            if isListFastScrolling || jumpDistance > 10 {
-                                proxy.scrollTo(targetId, anchor: .center)
-                                if jumpDistance > 10 {
-                                    DispatchQueue.main.async {
-                                        proxy.scrollTo(targetId, anchor: .center)
-                                    }
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
-                                        proxy.scrollTo(targetId, anchor: .center)
+                                    Spacer()
+                                    if isSelected {
+                                        Image(systemName: "play.fill")
+                                            .font(.system(size: 9))
+                                            .foregroundColor(.white)
                                     }
                                 }
-                            } else {
-                                withAnimation(.easeOut(duration: 0.12)) {
-                                    proxy.scrollTo(targetId, anchor: .center)
-                                }
+                                .padding(.horizontal, 12)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: exactRowH)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
+                                )
                             }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, verticalPad)
+                        .padding(.leading, 6)
+                        .padding(.trailing, showScrollbar ? 16 : 6)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                        .clipped()
+
+                        if showScrollbar {
+                            RetroVerticalScrollbar(
+                                totalCount: items.count,
+                                currentIndex: safeIdx,
+                                visibleCount: visibleCount,
+                                theme: .walkmanDark(accent: highlightAccent),
+                                onScrubIndex: { _ in }
+                            )
                         }
                     }
-
-                    if items.count > 5 {
-                        RetroVerticalScrollbar(
-                            totalCount: items.count,
-                            currentIndex: safeIdx,
-                            visibleCount: 6,
-                            theme: .walkmanDark(accent: highlightAccent),
-                            onScrubIndex: { _ in }
-                        )
+                    .onAppear {
+                        if listVisibleCount != visibleCount {
+                            listVisibleCount = visibleCount
+                        }
+                    }
+                    .onChange(of: visibleCount) { newVal in
+                        if listVisibleCount != newVal {
+                            listVisibleCount = newVal
+                        }
                     }
                 }
             }
@@ -1282,76 +1282,92 @@ struct WalkmanE463View: View {
 
             Divider().background(Color.white.opacity(0.14))
 
-            ZStack(alignment: .trailing) {
-                ScrollViewReader { proxy in
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 2) {
-                            ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
-                                let isSelected = (idx == safeIdx)
-                                HStack(spacing: 8) {
-                                    if row.isChecked {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 12, weight: .bold))
-                                            .foregroundColor(isSelected ? .white : highlightAccent)
-                                    }
+            GeometryReader { geo in
+                let verticalPad: CGFloat = 5
+                let rowSpacing: CGFloat = 2
+                let targetRowH: CGFloat = isCompact ? 30 : 34
+                let usableH = max(36, geo.size.height - verticalPad * 2)
+                let visibleCount = max(3, Int(floor((usableH + rowSpacing) / (targetRowH + rowSpacing))))
+                let showScrollbar = rows.count > visibleCount
+                let currentStart = optionWindowStartStack.last ?? 0
+                let startIdx = HardwareViewportMath.adjustedWindowStart(
+                    currentStart: currentStart,
+                    selectedIndex: safeIdx,
+                    visibleCount: visibleCount,
+                    totalCount: rows.count
+                )
+                let endIdx = min(rows.count, startIdx + visibleCount)
+                let exactRowH: CGFloat = rows.count > visibleCount
+                    ? (usableH - CGFloat(visibleCount - 1) * rowSpacing) / CGFloat(visibleCount)
+                    : targetRowH
 
-                                    Text(row.title)
-                                        .font(.system(size: isCompact ? 12 : 13, weight: isSelected ? .bold : .medium))
-                                        .foregroundColor(.white)
-                                        .lineLimit(1)
-
-                                    Spacer(minLength: 4)
-
-                                    if let value = row.value {
-                                        Text(value)
-                                            .font(.system(size: 10.5, weight: .semibold))
-                                            .foregroundColor(isSelected ? .white.opacity(0.95) : .white.opacity(0.6))
-                                            .lineLimit(1)
-                                    }
-
-                                    if row.hasSubmenu {
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(isSelected ? .white : .white.opacity(0.45))
-                                    }
+                ZStack(alignment: .trailing) {
+                    VStack(spacing: rowSpacing) {
+                        ForEach(startIdx..<endIdx, id: \.self) { idx in
+                            let row = rows[idx]
+                            let isSelected = (idx == safeIdx)
+                            HStack(spacing: 8) {
+                                if row.isChecked {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(isSelected ? .white : highlightAccent)
                                 }
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, isCompact ? 6 : 7.5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(isSelected ? highlightAccent.opacity(0.48) : Color.clear)
-                                )
+
+                                Text(row.title)
+                                    .font(.system(size: isCompact ? 12 : 13, weight: isSelected ? .bold : .medium))
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+
+                                Spacer(minLength: 4)
+
+                                if let value = row.value {
+                                    Text(value)
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundColor(isSelected ? .white.opacity(0.95) : .white.opacity(0.6))
+                                        .lineLimit(1)
+                                }
+
+                                if row.hasSubmenu {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(isSelected ? .white : .white.opacity(0.45))
+                                }
                             }
+                            .padding(.horizontal, 11)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: exactRowH)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(isSelected ? highlightAccent.opacity(0.48) : Color.clear)
+                            )
                         }
-                        .padding(.vertical, 5)
-                        .padding(.leading, 8)
-                        .padding(.trailing, rows.count > 5 ? 18 : 8)
+                        Spacer(minLength: 0)
                     }
-                    .id(page)
-                    .onAppear {
-                        guard safeIdx >= 0 && safeIdx < rows.count else { return }
-                        let targetId = rows[safeIdx].id
-                        proxy.scrollTo(targetId, anchor: .center)
-                        DispatchQueue.main.async {
-                            proxy.scrollTo(targetId, anchor: .center)
-                        }
-                    }
-                    .onChange(of: currentOptionSelection) { newValue in
-                        guard newValue >= 0 && newValue < rows.count else { return }
-                        withAnimation(.easeOut(duration: 0.12)) {
-                            proxy.scrollTo(rows[newValue].id, anchor: .center)
-                        }
+                    .padding(.vertical, verticalPad)
+                    .padding(.leading, 8)
+                    .padding(.trailing, showScrollbar ? 18 : 8)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                    .clipped()
+
+                    if showScrollbar {
+                        RetroVerticalScrollbar(
+                            totalCount: rows.count,
+                            currentIndex: safeIdx,
+                            visibleCount: visibleCount,
+                            theme: .walkmanDark(accent: highlightAccent),
+                            onScrubIndex: { _ in }
+                        )
                     }
                 }
-
-                if rows.count > 5 {
-                    RetroVerticalScrollbar(
-                        totalCount: rows.count,
-                        currentIndex: safeIdx,
-                        visibleCount: 6,
-                        theme: .walkmanDark(accent: highlightAccent),
-                        onScrubIndex: { _ in }
-                    )
+                .onAppear {
+                    if optionVisibleCount != visibleCount {
+                        optionVisibleCount = visibleCount
+                    }
+                }
+                .onChange(of: visibleCount) { newVal in
+                    if optionVisibleCount != newVal {
+                        optionVisibleCount = newVal
+                    }
                 }
             }
             .frame(maxHeight: .infinity)
@@ -1378,25 +1394,45 @@ struct WalkmanE463View: View {
             if isOptionOpen {
                 optionStack = []
                 optionSelectionStack = []
+                optionWindowStartStack = []
             } else {
                 optionStack = [.root]
                 optionSelectionStack = [0]
+                optionWindowStartStack = [0]
             }
         }
     }
 
     private func openOptionSubmenuDirectly(_ page: E463OptionPage) {
         stopAllHoldTimers()
+        let initIdx = initialSelectionIndex(for: page)
+        let count = optionRows(for: page).count
+        let start = HardwareViewportMath.adjustedWindowStart(
+            currentStart: 0,
+            selectedIndex: initIdx,
+            visibleCount: optionVisibleCount,
+            totalCount: count
+        )
         withAnimation(.easeInOut(duration: 0.18)) {
             optionStack = [page]
-            optionSelectionStack = [initialSelectionIndex(for: page)]
+            optionSelectionStack = [initIdx]
+            optionWindowStartStack = [start]
         }
     }
 
     private func pushOptionSubmenu(_ page: E463OptionPage) {
+        let initIdx = initialSelectionIndex(for: page)
+        let count = optionRows(for: page).count
+        let start = HardwareViewportMath.adjustedWindowStart(
+            currentStart: 0,
+            selectedIndex: initIdx,
+            visibleCount: optionVisibleCount,
+            totalCount: count
+        )
         withAnimation(.easeInOut(duration: 0.16)) {
             optionStack.append(page)
-            optionSelectionStack.append(initialSelectionIndex(for: page))
+            optionSelectionStack.append(initIdx)
+            optionWindowStartStack.append(start)
         }
     }
 
@@ -1407,18 +1443,37 @@ struct WalkmanE463View: View {
                 if optionSelectionStack.count > 1 {
                     optionSelectionStack.removeLast()
                 }
+                if optionWindowStartStack.count > 1 {
+                    optionWindowStartStack.removeLast()
+                }
             } else {
                 optionStack = []
                 optionSelectionStack = []
+                optionWindowStartStack = []
             }
         }
     }
 
     private func setCurrentOptionSelection(_ idx: Int) {
+        guard let page = currentOptionPage else { return }
+        let count = optionRows(for: page).count
+        let clamped = count > 0 ? max(0, min(idx, count - 1)) : 0
         if optionSelectionStack.isEmpty {
-            optionSelectionStack = [idx]
+            optionSelectionStack = [clamped]
         } else {
-            optionSelectionStack[optionSelectionStack.count - 1] = idx
+            optionSelectionStack[optionSelectionStack.count - 1] = clamped
+        }
+        let prevStart = optionWindowStartStack.last ?? 0
+        let nextStart = HardwareViewportMath.adjustedWindowStart(
+            currentStart: prevStart,
+            selectedIndex: clamped,
+            visibleCount: optionVisibleCount,
+            totalCount: count
+        )
+        if optionWindowStartStack.isEmpty {
+            optionWindowStartStack = [nextStart]
+        } else {
+            optionWindowStartStack[optionWindowStartStack.count - 1] = nextStart
         }
     }
 
@@ -1595,16 +1650,40 @@ struct WalkmanE463View: View {
         }
     }
 
+    private func setListIndex(_ newIndex: Int) {
+        let count = currentListItems.count
+        guard count > 0 else {
+            listIndex = 0
+            return
+        }
+        let clamped = max(0, min(newIndex, count - 1))
+        let prevStart = savedPageWindowStarts[currentPage] ?? 0
+        let nextStart = HardwareViewportMath.adjustedWindowStart(
+            currentStart: prevStart,
+            selectedIndex: clamped,
+            visibleCount: listVisibleCount,
+            totalCount: count
+        )
+        listIndex = clamped
+        savedPageIndices[currentPage] = clamped
+        savedPageWindowStarts[currentPage] = nextStart
+    }
+
     private func syncListIndexToCurrentTrack() {
         guard let cur = musicManager.currentTrack else {
             listIndex = 0
+            savedPageWindowStarts[currentPage] = 0
             return
         }
         let items = currentListItems
         if let idx = items.firstIndex(where: { $0.id == cur.id }) {
+            let centeredStart = max(0, min(idx - listVisibleCount / 2, max(0, items.count - listVisibleCount)))
             listIndex = idx
+            savedPageIndices[currentPage] = idx
+            savedPageWindowStarts[currentPage] = centeredStart
         } else {
             listIndex = 0
+            savedPageWindowStarts[currentPage] = 0
         }
     }
 
@@ -1626,7 +1705,7 @@ struct WalkmanE463View: View {
             isListFastScrolling = false
             let count = currentListItems.count
             guard count > 0 else { return }
-            listIndex = (listIndex - 1 + count) % count
+            setListIndex((listIndex - 1 + count) % count)
         }
     }
 
@@ -1648,7 +1727,7 @@ struct WalkmanE463View: View {
             isListFastScrolling = false
             let count = currentListItems.count
             guard count > 0 else { return }
-            listIndex = (listIndex + 1) % count
+            setListIndex((listIndex + 1) % count)
         }
     }
 
@@ -1869,7 +1948,9 @@ struct WalkmanE463View: View {
                     // Authentic Walkman stack: pressing BACK from Now Playing reveals this album's song list,
                     // and pressing BACK again reveals Albums centered right on this album!
                     let albumIdx = musicManager.albums.firstIndex(where: { $0.id == album.id }) ?? 0
+                    let centeredAlbumStart = max(0, min(albumIdx - listVisibleCount / 2, max(0, musicManager.albums.count - listVisibleCount)))
                     savedPageIndices = [.albums: albumIdx]
+                    savedPageWindowStarts = [.albums: centeredAlbumStart]
                     listIndex = 0
                     pageStack = [.homeGrid, .albums, .albumTracks(album), .nowPlaying]
                 } else {
@@ -1928,7 +2009,7 @@ struct WalkmanE463View: View {
             isListFastScrolling = true
             waterfallDirection = direction
             waterfallTickCount = 0
-            listIndex = ((listIndex + direction) % total + total) % total
+            setListIndex(((listIndex + direction) % total + total) % total)
 
             waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.085, repeats: true) { _ in
                 Task { @MainActor in
@@ -1939,7 +2020,7 @@ struct WalkmanE463View: View {
                     let step = progressiveListStep(elapsed: elapsed, totalCount: count)
                     let next = ((listIndex + direction * step) % count + count) % count
                     if next != listIndex {
-                        listIndex = next
+                        setListIndex(next)
                         if waterfallTickCount % 2 == 0 {
                             HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                         }
@@ -2058,6 +2139,7 @@ struct WalkmanE463View: View {
     private func activateHomeTile(_ idx: Int) {
         listIndex = 0
         savedPageIndices.removeAll()
+        savedPageWindowStarts.removeAll()
         switch idx {
         case 0:
             musicManager.savePreMoodPlaybackSnapshot()
@@ -2096,7 +2178,10 @@ struct WalkmanE463View: View {
         case .playlists:
             guard safeIdx < musicManager.playlists.count else { return }
             savedPageIndices[originPage] = safeIdx
-            pageStack.append(.playlistTracks(musicManager.playlists[safeIdx]))
+            let child = E463ScreenPage.playlistTracks(musicManager.playlists[safeIdx])
+            savedPageIndices[child] = 0
+            savedPageWindowStarts[child] = 0
+            pageStack.append(child)
             listIndex = 0
         case .playlistTracks(let p):
             guard safeIdx < p.tracks.count else { return }
@@ -2106,7 +2191,10 @@ struct WalkmanE463View: View {
         case .albums:
             guard safeIdx < musicManager.albums.count else { return }
             savedPageIndices[originPage] = safeIdx
-            pageStack.append(.albumTracks(musicManager.albums[safeIdx]))
+            let child = E463ScreenPage.albumTracks(musicManager.albums[safeIdx])
+            savedPageIndices[child] = 0
+            savedPageWindowStarts[child] = 0
+            pageStack.append(child)
             listIndex = 0
         case .albumTracks(let a):
             guard safeIdx < a.tracks.count else { return }
@@ -2116,7 +2204,10 @@ struct WalkmanE463View: View {
         case .artists:
             guard safeIdx < musicManager.artists.count else { return }
             savedPageIndices[originPage] = safeIdx
-            pageStack.append(.artistTracks(musicManager.artists[safeIdx]))
+            let child = E463ScreenPage.artistTracks(musicManager.artists[safeIdx])
+            savedPageIndices[child] = 0
+            savedPageWindowStarts[child] = 0
+            pageStack.append(child)
             listIndex = 0
         case .artistTracks(let a):
             guard safeIdx < a.tracks.count else { return }

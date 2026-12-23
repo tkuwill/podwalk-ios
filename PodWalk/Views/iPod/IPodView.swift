@@ -7,6 +7,8 @@ struct IPodView: View {
 
     @State private var pageStack: [IPodMenuPage] = [.root]
     @State private var selectionStack: [Int] = [0]
+    @State private var windowStartStack: [Int] = [0]
+    @State private var visibleRowCount: Int = 7
     @State private var isScrubbing: Bool = false
 
     private var lang: AppLanguage { settings.language }
@@ -17,6 +19,10 @@ struct IPodView: View {
 
     private var currentSelection: Int {
         selectionStack.last ?? 0
+    }
+
+    private var currentWindowStart: Int {
+        windowStartStack.last ?? 0
     }
 
     var body: some View {
@@ -47,7 +53,13 @@ struct IPodView: View {
                         page: currentPage,
                         rows: currentRows,
                         selectedIndex: clampedSelection,
-                        isScrubbing: isScrubbing
+                        windowStart: currentWindowStart,
+                        isScrubbing: isScrubbing,
+                        onVisibleRowCountChange: { count in
+                            if visibleRowCount != count {
+                                visibleRowCount = count
+                            }
+                        }
                     )
                     .frame(height: screenH)
                     .padding(.horizontal, horizontalPad)
@@ -187,10 +199,23 @@ struct IPodView: View {
     // MARK: - Navigation & Wheel Logic
 
     private func setCurrentSelection(_ newIndex: Int) {
+        let count = currentRows.count
+        let clamped = count > 0 ? max(0, min(newIndex, count - 1)) : 0
         if selectionStack.isEmpty {
-            selectionStack = [newIndex]
+            selectionStack = [clamped]
         } else {
-            selectionStack[selectionStack.count - 1] = newIndex
+            selectionStack[selectionStack.count - 1] = clamped
+        }
+        let adjustedStart = HardwareViewportMath.adjustedWindowStart(
+            currentStart: currentWindowStart,
+            selectedIndex: clamped,
+            visibleCount: visibleRowCount,
+            totalCount: count
+        )
+        if windowStartStack.isEmpty {
+            windowStartStack = [adjustedStart]
+        } else {
+            windowStartStack[windowStartStack.count - 1] = adjustedStart
         }
     }
 
@@ -198,6 +223,7 @@ struct IPodView: View {
         isScrubbing = false
         pageStack.append(page)
         selectionStack.append(0)
+        windowStartStack.append(0)
     }
 
     private func handleMenuBack() {
@@ -209,6 +235,9 @@ struct IPodView: View {
         pageStack.removeLast()
         if selectionStack.count > 1 {
             selectionStack.removeLast()
+        }
+        if windowStartStack.count > 1 {
+            windowStartStack.removeLast()
         }
     }
 

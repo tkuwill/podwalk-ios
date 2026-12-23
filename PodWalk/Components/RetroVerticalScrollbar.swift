@@ -1,5 +1,27 @@
 import SwiftUI
 
+/// Pure deterministic viewport math used by hardware-button list screens (PW-463 & Classic Wheel).
+/// Guarantees zero scroll-from-top jumps when navigating back, identical to real Sony Walkman & iPod firmware.
+enum HardwareViewportMath {
+    static func adjustedWindowStart(
+        currentStart: Int,
+        selectedIndex: Int,
+        visibleCount: Int,
+        totalCount: Int
+    ) -> Int {
+        guard totalCount > 0, visibleCount > 0 else { return 0 }
+        let maxStart = max(0, totalCount - visibleCount)
+        let clampedSelected = max(0, min(selectedIndex, totalCount - 1))
+        var start = max(0, min(currentStart, maxStart))
+        if clampedSelected < start {
+            start = clampedSelected
+        } else if clampedSelected >= start + visibleCount {
+            start = clampedSelected - visibleCount + 1
+        }
+        return max(0, min(start, maxStart))
+    }
+}
+
 enum RetroScrollbarTheme {
     case classicIPod
     case walkmanDark(accent: Color)
