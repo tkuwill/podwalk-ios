@@ -131,6 +131,11 @@ struct WalkmanE463View: View {
     @State private var showModeLockedToast: Bool = false
     @State private var modeLockedToastWorkItem: DispatchWorkItem? = nil
 
+    // Classic Sony Walkman physical HOLD lock switch state
+    @State private var isHoldLocked: Bool = false
+    @State private var showHoldOverlay: Bool = false
+    @State private var holdOverlayWorkItem: DispatchWorkItem? = nil
+
     // Standby screensaver & embedded lyrics scroll state
     @State private var lastInteractionDate: Date = Date()
     @State private var isScreensaverActive: Bool = false
@@ -241,7 +246,12 @@ struct WalkmanE463View: View {
                     topUtilityBar
                         .padding(.horizontal, horizontalPad)
                         .padding(.top, isCompact ? 4 : 8)
-                        .padding(.bottom, isCompact ? 6 : 10)
+                        .padding(.bottom, isCompact ? 4 : 6)
+
+                    // Classic Sony Walkman physical HOLD slider switch
+                    walkmanHoldSwitchBar
+                        .padding(.horizontal, horizontalPad + 4)
+                        .padding(.bottom, isCompact ? 4 : 6)
 
                     // Glossy Black-Bezel PW-463 Screen (Strictly non-touch hardware display)
                     e463Screen(isCompact: isCompact)
@@ -265,26 +275,26 @@ struct WalkmanE463View: View {
 
                     Spacer(minLength: 2)
 
-                    // Signature Lower Deck (BACK/OPTION + 5-way metallic pad)
+                    // Signature Lower Deck (BACK/OPTION + 5-way metallic pad — locked when HOLD is ON)
                     WalkmanE463PadView(
                         color: settings.e463Color,
-                        haptics: settings.hapticsEnabled,
-                        sound: settings.clickSoundEnabled,
+                        haptics: settings.hapticsEnabled && !isHoldLocked,
+                        sound: settings.clickSoundEnabled && !isHoldLocked,
                         padDiameter: padSize,
-                        onBackHome: handleBackOrHome,
-                        onOption: handleOptionToggle,
-                        onUp: handleUp,
-                        onDown: handleDown,
-                        onLeft: handleLeft,
-                        onRight: handleRight,
-                        onCenter: handleCenter,
-                        onUpLongPressStart: { startVerticalHold(direction: -1) },
+                        onBackHome: { guard !checkHoldLocked() else { return }; handleBackOrHome() },
+                        onOption: { guard !checkHoldLocked() else { return }; handleOptionToggle() },
+                        onUp: { guard !checkHoldLocked() else { return }; handleUp() },
+                        onDown: { guard !checkHoldLocked() else { return }; handleDown() },
+                        onLeft: { guard !checkHoldLocked() else { return }; handleLeft() },
+                        onRight: { guard !checkHoldLocked() else { return }; handleRight() },
+                        onCenter: { guard !checkHoldLocked() else { return }; handleCenter() },
+                        onUpLongPressStart: { guard !checkHoldLocked() else { return }; startVerticalHold(direction: -1) },
                         onUpLongPressEnd: { stopVerticalHold() },
-                        onDownLongPressStart: { startVerticalHold(direction: 1) },
+                        onDownLongPressStart: { guard !checkHoldLocked() else { return }; startVerticalHold(direction: 1) },
                         onDownLongPressEnd: { stopVerticalHold() },
-                        onLeftLongPressStart: { startHorizontalHold(direction: -1) },
+                        onLeftLongPressStart: { guard !checkHoldLocked() else { return }; startHorizontalHold(direction: -1) },
                         onLeftLongPressEnd: { stopHorizontalHold() },
-                        onRightLongPressStart: { startHorizontalHold(direction: 1) },
+                        onRightLongPressStart: { guard !checkHoldLocked() else { return }; startHorizontalHold(direction: 1) },
                         onRightLongPressEnd: { stopHorizontalHold() }
                     )
 
@@ -351,6 +361,8 @@ struct WalkmanE463View: View {
             idleCheckTimer = nil
             modeLockedToastWorkItem?.cancel()
             modeLockedToastWorkItem = nil
+            holdOverlayWorkItem?.cancel()
+            holdOverlayWorkItem = nil
         }
         .onChange(of: musicManager.currentTrack?.id) { _ in
             lyricsScrollLine = 0
@@ -409,6 +421,84 @@ struct WalkmanE463View: View {
                 showModeLockedToast = false
             }
         }
+    }
+
+    // MARK: - Classic Sony Walkman Physical HOLD Switch
+
+    private var walkmanHoldSwitchBar: some View {
+        HStack {
+            Spacer()
+            Button {
+                HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                    isHoldLocked.toggle()
+                    if isHoldLocked {
+                        stopAllHoldTimers()
+                        triggerWalkmanHoldFlash(playHaptic: false)
+                    } else {
+                        holdOverlayWorkItem?.cancel()
+                        showHoldOverlay = false
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("HOLD")
+                        .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundColor(isHoldLocked ? Color(hex: 0xFACC15) : Color.white.opacity(0.62))
+
+                    ZStack(alignment: isHoldLocked ? .trailing : .leading) {
+                        Capsule()
+                            .fill(isHoldLocked ? Color(hex: 0xEA580C) : Color.black.opacity(0.45))
+                            .frame(width: 34, height: 14)
+                            .overlay(
+                                Capsule()
+                                    .stroke(Color.white.opacity(0.20), lineWidth: 0.8)
+                            )
+
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: 0xF3F4F6), Color(hex: 0x9CA3AF)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(width: 19, height: 11)
+                            .shadow(color: .black.opacity(0.4), radius: 1, x: 0, y: 1)
+                            .padding(.horizontal, 1.5)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.white.opacity(0.12))
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func checkHoldLocked() -> Bool {
+        guard isHoldLocked else { return false }
+        triggerWalkmanHoldFlash(playHaptic: true)
+        return true
+    }
+
+    private func triggerWalkmanHoldFlash(playHaptic: Bool) {
+        if playHaptic {
+            HapticManager.shared.lockedBump(haptics: settings.hapticsEnabled)
+        }
+        holdOverlayWorkItem?.cancel()
+        withAnimation(.easeOut(duration: 0.14)) {
+            showHoldOverlay = true
+        }
+        let work = DispatchWorkItem {
+            withAnimation(.easeOut(duration: 0.22)) {
+                showHoldOverlay = false
+            }
+        }
+        holdOverlayWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25, execute: work)
     }
 
     // MARK: - Top Utility Bar
@@ -498,6 +588,31 @@ struct WalkmanE463View: View {
                 )
                 .transition(.opacity)
             }
+
+            if showHoldOverlay && isHoldLocked {
+                ZStack {
+                    Color.black.opacity(0.45)
+                    HStack(spacing: 8) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 16, weight: .black))
+                            .foregroundColor(Color(hex: 0xFACC15))
+                        Text("HOLD")
+                            .font(.system(size: 16, weight: .black, design: .monospaced))
+                            .tracking(2.4)
+                            .foregroundColor(.white)
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 12)
+                    .background(Color(hex: 0x0B0E14).opacity(0.94))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color(hex: 0xFACC15).opacity(0.75), lineWidth: 1.4)
+                    )
+                    .shadow(color: .black.opacity(0.65), radius: 12, x: 0, y: 4)
+                }
+                .transition(.opacity)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
@@ -523,6 +638,20 @@ struct WalkmanE463View: View {
                 .lineLimit(1)
 
             Spacer()
+
+            if isHoldLocked {
+                HStack(spacing: 2.5) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 8.5, weight: .black))
+                    Text("HOLD")
+                        .font(.system(size: 7.5, weight: .black, design: .monospaced))
+                }
+                .foregroundColor(.black)
+                .padding(.horizontal, 4.5)
+                .padding(.vertical, 1.5)
+                .background(Color(hex: 0xFACC15))
+                .cornerRadius(3)
+            }
 
             Text(settings.e463EQ.rawValue)
                 .font(.system(size: 8.5, weight: .heavy, design: .monospaced))

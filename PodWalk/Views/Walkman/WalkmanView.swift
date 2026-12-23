@@ -356,12 +356,12 @@ struct WalkmanView: View {
     private func performCassetteSideFlip() {
         guard !isFlippingTape else { return }
         isFlippingTape = true
-        HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+        HapticManager.shared.cassetteFlipMetallicClack(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
 
-        withAnimation(.easeIn(duration: 0.18)) {
+        withAnimation(.easeIn(duration: 0.16)) {
             flipAngle = 90
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
             isSideB.toggle()
             flipAngle = -90
             musicManager.flipCassetteSide()
