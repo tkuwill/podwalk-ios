@@ -131,9 +131,10 @@ struct WalkmanE463View: View {
     @State private var showModeLockedToast: Bool = false
     @State private var modeLockedToastWorkItem: DispatchWorkItem? = nil
 
-    // Classic Sony Walkman physical HOLD lock switch state (matches NWZ-E453 yellow status-bar [HOLD] blink)
+    // Classic Sony Walkman physical HOLD lock switch state:
+    // Always shows yellow [HOLD] badge to the right of the page title while locked, and blinks when a locked button is pressed.
     @State private var isHoldLocked: Bool = false
-    @State private var isHoldStatusBlinkVisible: Bool = false
+    @State private var isHoldBlinkDimmed: Bool = false
     @State private var holdBlinkWorkItems: [DispatchWorkItem] = []
 
     // Standby screensaver & embedded lyrics scroll state
@@ -487,7 +488,7 @@ struct WalkmanE463View: View {
             item.cancel()
         }
         holdBlinkWorkItems.removeAll()
-        isHoldStatusBlinkVisible = false
+        isHoldBlinkDimmed = false
     }
 
     private func triggerWalkmanHoldFlash(playHaptic: Bool) {
@@ -496,23 +497,23 @@ struct WalkmanE463View: View {
         }
         cancelHoldBlinkSequence()
 
-        // Authentic Sony Walkman NWZ-E453 yellow [HOLD] status-bar blink cadence
-        let schedule: [(delay: TimeInterval, visible: Bool)] = [
+        // Blink the always-visible yellow [HOLD] badge 3 times, ending solidly visible
+        let schedule: [(delay: TimeInterval, dimmed: Bool)] = [
             (0.00, true),
-            (0.32, false),
-            (0.56, true),
-            (0.88, false),
-            (1.12, true),
-            (1.50, false)
+            (0.16, false),
+            (0.32, true),
+            (0.48, false),
+            (0.64, true),
+            (0.80, false)
         ]
         var items: [DispatchWorkItem] = []
         for step in schedule {
             let work = DispatchWorkItem {
                 guard isHoldLocked else {
-                    isHoldStatusBlinkVisible = false
+                    isHoldBlinkDimmed = false
                     return
                 }
-                isHoldStatusBlinkVisible = step.visible
+                isHoldBlinkDimmed = step.dimmed
             }
             items.append(work)
             if step.delay == 0 {
@@ -611,8 +612,9 @@ struct WalkmanE463View: View {
                 )
                 .transition(.opacity)
                 .overlay(alignment: .topLeading) {
-                    if isHoldLocked && isHoldStatusBlinkVisible {
+                    if isHoldLocked {
                         sonyYellowHoldBadge
+                            .opacity(isHoldBlinkDimmed ? 0.12 : 1.0)
                             .padding(.leading, 10)
                             .padding(.top, 6)
                     }
@@ -648,14 +650,15 @@ struct WalkmanE463View: View {
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundColor(highlightAccent)
 
-            if isHoldLocked && isHoldStatusBlinkVisible {
-                sonyYellowHoldBadge
-            }
-
             Text(currentOptionPage?.title(lang) ?? currentPage.headerTitle(lang))
                 .font(.system(size: 11.5, weight: .bold))
                 .foregroundColor(.white)
                 .lineLimit(1)
+
+            if isHoldLocked {
+                sonyYellowHoldBadge
+                    .opacity(isHoldBlinkDimmed ? 0.12 : 1.0)
+            }
 
             Spacer()
 
@@ -1580,21 +1583,17 @@ struct WalkmanE463View: View {
                     E463OptionRow(id: "opt_update_mood", title: L10n.t(.myMoodUpdateChannels, lang), value: nil, hasSubmenu: false, isChecked: false)
                 )
             }
-            if currentPage == .nowPlaying {
-                baseRows.append(
-                    E463OptionRow(id: "opt_lyrics", title: L10n.t(.optionLyrics, lang), value: nil, hasSubmenu: false, isChecked: false)
-                )
-            }
             baseRows.append(contentsOf: [
-                E463OptionRow(id: "opt_eq", title: L10n.t(.optionEQ, lang), value: settings.e463EQ.rawValue, hasSubmenu: true, isChecked: false),
-                E463OptionRow(id: "opt_color", title: L10n.t(.optionColor, lang), value: settings.e463Color.localizedName(lang), hasSubmenu: true, isChecked: false),
-                E463OptionRow(id: "opt_cover", title: L10n.t(.optionCoverSettings, lang), value: settings.e463CoverStyle.localizedName(lang), hasSubmenu: true, isChecked: false),
-                E463OptionRow(id: "opt_screensaver", title: L10n.t(.optionScreensaver, lang), value: settings.e463Screensaver.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_shuffle", title: L10n.t(.optionShuffle, lang), value: musicManager.shuffleOption.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_repeat", title: L10n.t(.optionRepeat, lang), value: musicManager.repeatOption.localizedName(lang), hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_cover", title: L10n.t(.optionCoverSettings, lang), value: settings.e463CoverStyle.localizedName(lang), hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_screensaver", title: L10n.t(.optionScreensaver, lang), value: settings.e463Screensaver.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_sleep", title: L10n.t(.optionSleep, lang), value: sleepText, hasSubmenu: true, isChecked: false),
-                E463OptionRow(id: "opt_lang", title: L10n.t(.optionLanguage, lang), value: lang.nativeName, hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_lyrics", title: L10n.t(.optionLyrics, lang), value: nil, hasSubmenu: false, isChecked: false),
+                E463OptionRow(id: "opt_eq", title: L10n.t(.optionEQ, lang), value: settings.e463EQ.rawValue, hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_color", title: L10n.t(.optionColor, lang), value: settings.e463Color.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_feedback", title: L10n.t(.optionFeedback, lang), value: nil, hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_lang", title: L10n.t(.optionLanguage, lang), value: lang.nativeName, hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_sync", title: L10n.t(.optionSyncMusic, lang), value: nil, hasSubmenu: false, isChecked: false)
             ])
             return baseRows
