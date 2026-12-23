@@ -222,7 +222,7 @@ struct IPodView: View {
 
         let count = currentRows.count
         guard count > 0 else { return }
-        let next = max(0, min(count - 1, clampedSelection + step))
+        let next = ((clampedSelection + step) % count + count) % count
         setCurrentSelection(next)
     }
 

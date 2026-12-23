@@ -68,6 +68,8 @@ struct IPodScreenView: View {
     let selectedIndex: Int
     let isScrubbing: Bool
 
+    @State private var lastScrolledIndex: Int = 0
+
     var body: some View {
         VStack(spacing: 0) {
             statusBar
@@ -290,9 +292,32 @@ struct IPodScreenView: View {
                     }
                 }
                 .id(page)
+                .onAppear {
+                    lastScrolledIndex = selectedIndex
+                    guard selectedIndex >= 0 && selectedIndex < rows.count else { return }
+                    let targetId = rows[selectedIndex].id
+                    proxy.scrollTo(targetId, anchor: .center)
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(targetId, anchor: .center)
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                        proxy.scrollTo(targetId, anchor: .center)
+                    }
+                }
                 .onChange(of: selectedIndex) { newValue in
+                    let jumpDistance = abs(newValue - lastScrolledIndex)
+                    lastScrolledIndex = newValue
                     guard newValue >= 0 && newValue < rows.count else { return }
-                    proxy.scrollTo(rows[newValue].id, anchor: .center)
+                    let targetId = rows[newValue].id
+                    proxy.scrollTo(targetId, anchor: .center)
+                    if jumpDistance > 10 {
+                        DispatchQueue.main.async {
+                            proxy.scrollTo(targetId, anchor: .center)
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                            proxy.scrollTo(targetId, anchor: .center)
+                        }
+                    }
                 }
             }
 

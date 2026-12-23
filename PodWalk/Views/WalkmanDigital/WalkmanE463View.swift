@@ -94,6 +94,8 @@ struct WalkmanE463View: View {
     @State private var pageStack: [E463ScreenPage] = [.nowPlaying]
     @State private var gridIndex: Int = 4
     @State private var listIndex: Int = 0
+    @State private var savedPageIndices: [E463ScreenPage: Int] = [:]
+    @State private var lastScrolledListIndex: Int = 0
     @State private var moodChannelIndex: Int = 0
 
     // Authentic Walkman hierarchical OPTION menu stack (100% hardware-button controlled)
@@ -1123,11 +1125,33 @@ struct WalkmanE463View: View {
                             .padding(.trailing, items.count > 5 ? 16 : 6)
                         }
                         .id(currentPage)
+                        .onAppear {
+                            lastScrolledListIndex = safeIdx
+                            guard safeIdx >= 0 && safeIdx < items.count else { return }
+                            let targetId = items[safeIdx].id
+                            proxy.scrollTo(targetId, anchor: .center)
+                            DispatchQueue.main.async {
+                                proxy.scrollTo(targetId, anchor: .center)
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                                proxy.scrollTo(targetId, anchor: .center)
+                            }
+                        }
                         .onChange(of: listIndex) { newValue in
+                            let jumpDistance = abs(newValue - lastScrolledListIndex)
+                            lastScrolledListIndex = newValue
                             guard newValue >= 0 && newValue < items.count else { return }
                             let targetId = items[newValue].id
-                            if isListFastScrolling {
+                            if isListFastScrolling || jumpDistance > 10 {
                                 proxy.scrollTo(targetId, anchor: .center)
+                                if jumpDistance > 10 {
+                                    DispatchQueue.main.async {
+                                        proxy.scrollTo(targetId, anchor: .center)
+                                    }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                                        proxy.scrollTo(targetId, anchor: .center)
+                                    }
+                                }
                             } else {
                                 withAnimation(.easeOut(duration: 0.12)) {
                                     proxy.scrollTo(targetId, anchor: .center)
@@ -1304,6 +1328,14 @@ struct WalkmanE463View: View {
                         .padding(.trailing, rows.count > 5 ? 18 : 8)
                     }
                     .id(page)
+                    .onAppear {
+                        guard safeIdx >= 0 && safeIdx < rows.count else { return }
+                        let targetId = rows[safeIdx].id
+                        proxy.scrollTo(targetId, anchor: .center)
+                        DispatchQueue.main.async {
+                            proxy.scrollTo(targetId, anchor: .center)
+                        }
+                    }
                     .onChange(of: currentOptionSelection) { newValue in
                         guard newValue >= 0 && newValue < rows.count else { return }
                         withAnimation(.easeOut(duration: 0.12)) {
@@ -1531,10 +1563,15 @@ struct WalkmanE463View: View {
         }
         if currentPage == .nowPlaying {
             // Authentic Walkman BACK behavior:
-            // If playing from an album (including picked from Cover Scroll in Albums mode), BACK reveals that album's song list!
+            // Return to the exact position in the previous list (or sync to current track if entered via Cover Scroll Albums).
             if pageStack.count > 1 {
                 pageStack.removeLast()
-                syncListIndexToCurrentTrack()
+                if let saved = savedPageIndices[currentPage] {
+                    let count = currentListItems.count
+                    listIndex = count > 0 ? max(0, min(saved, count - 1)) : 0
+                } else {
+                    syncListIndexToCurrentTrack()
+                }
             } else {
                 pageStack = [.homeGrid]
             }
@@ -1547,7 +1584,12 @@ struct WalkmanE463View: View {
         }
         if pageStack.count > 1 {
             pageStack.removeLast()
-            listIndex = 0
+            if let saved = savedPageIndices[currentPage] {
+                let count = currentListItems.count
+                listIndex = count > 0 ? max(0, min(saved, count - 1)) : 0
+            } else {
+                listIndex = 0
+            }
         } else {
             pageStack = [.homeGrid]
         }
@@ -1584,7 +1626,7 @@ struct WalkmanE463View: View {
             isListFastScrolling = false
             let count = currentListItems.count
             guard count > 0 else { return }
-            listIndex = max(0, listIndex - 1)
+            listIndex = (listIndex - 1 + count) % count
         }
     }
 
@@ -1606,7 +1648,7 @@ struct WalkmanE463View: View {
             isListFastScrolling = false
             let count = currentListItems.count
             guard count > 0 else { return }
-            listIndex = min(count - 1, listIndex + 1)
+            listIndex = (listIndex + 1) % count
         }
     }
 
@@ -1824,7 +1866,10 @@ struct WalkmanE463View: View {
             withAnimation(.easeInOut(duration: 0.18)) {
                 isConfirmingCover = false
                 if let album = chosen.album {
-                    // Authentic Walkman stack: pressing BACK from Now Playing reveals this album's song list!
+                    // Authentic Walkman stack: pressing BACK from Now Playing reveals this album's song list,
+                    // and pressing BACK again reveals Albums centered right on this album!
+                    let albumIdx = musicManager.albums.firstIndex(where: { $0.id == album.id }) ?? 0
+                    savedPageIndices = [.albums: albumIdx]
                     listIndex = 0
                     pageStack = [.homeGrid, .albums, .albumTracks(album), .nowPlaying]
                 } else {
@@ -1883,7 +1928,7 @@ struct WalkmanE463View: View {
             isListFastScrolling = true
             waterfallDirection = direction
             waterfallTickCount = 0
-            listIndex = max(0, min(total - 1, listIndex + direction))
+            listIndex = ((listIndex + direction) % total + total) % total
 
             waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.085, repeats: true) { _ in
                 Task { @MainActor in
@@ -1892,7 +1937,7 @@ struct WalkmanE463View: View {
                     waterfallTickCount += 1
                     let elapsed = Date().timeIntervalSince(verticalHoldStartDate ?? Date())
                     let step = progressiveListStep(elapsed: elapsed, totalCount: count)
-                    let next = max(0, min(count - 1, listIndex + direction * step))
+                    let next = ((listIndex + direction * step) % count + count) % count
                     if next != listIndex {
                         listIndex = next
                         if waterfallTickCount % 2 == 0 {
@@ -2012,6 +2057,7 @@ struct WalkmanE463View: View {
 
     private func activateHomeTile(_ idx: Int) {
         listIndex = 0
+        savedPageIndices.removeAll()
         switch idx {
         case 0:
             musicManager.savePreMoodPlaybackSnapshot()
@@ -2045,33 +2091,41 @@ struct WalkmanE463View: View {
 
     private func activateListItem(at idx: Int) {
         let safeIdx = max(0, idx)
-        switch currentPage {
+        let originPage = currentPage
+        switch originPage {
         case .playlists:
             guard safeIdx < musicManager.playlists.count else { return }
+            savedPageIndices[originPage] = safeIdx
             pageStack.append(.playlistTracks(musicManager.playlists[safeIdx]))
             listIndex = 0
         case .playlistTracks(let p):
             guard safeIdx < p.tracks.count else { return }
+            savedPageIndices[originPage] = safeIdx
             musicManager.play(tracks: p.tracks, startingAt: safeIdx)
             pageStack.append(.nowPlaying)
         case .albums:
             guard safeIdx < musicManager.albums.count else { return }
+            savedPageIndices[originPage] = safeIdx
             pageStack.append(.albumTracks(musicManager.albums[safeIdx]))
             listIndex = 0
         case .albumTracks(let a):
             guard safeIdx < a.tracks.count else { return }
+            savedPageIndices[originPage] = safeIdx
             musicManager.play(tracks: a.tracks, startingAt: safeIdx)
             pageStack.append(.nowPlaying)
         case .artists:
             guard safeIdx < musicManager.artists.count else { return }
+            savedPageIndices[originPage] = safeIdx
             pageStack.append(.artistTracks(musicManager.artists[safeIdx]))
             listIndex = 0
         case .artistTracks(let a):
             guard safeIdx < a.tracks.count else { return }
+            savedPageIndices[originPage] = safeIdx
             musicManager.play(tracks: a.tracks, startingAt: safeIdx)
             pageStack.append(.nowPlaying)
         case .songs:
             guard safeIdx < musicManager.songs.count else { return }
+            savedPageIndices[originPage] = safeIdx
             musicManager.play(tracks: musicManager.songs, startingAt: safeIdx)
             pageStack.append(.nowPlaying)
         default:
