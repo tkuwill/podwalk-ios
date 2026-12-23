@@ -75,6 +75,30 @@ enum WalkmanCoverScrollStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum WalkmanScreensaverStyle: String, CaseIterable, Identifiable {
+    case off = "off"
+    case digitalClock = "digitalClock"
+    case retroWave = "retroWave"
+
+    var id: String { rawValue }
+}
+
+enum CassetteShellStyle: String, CaseIterable, Identifiable {
+    case typeII = "typeII"
+    case typeI = "typeI"
+    case typeIV = "typeIV"
+    case clearCrystal = "clearCrystal"
+
+    var id: String { rawValue }
+}
+
+enum CassetteLabelFont: String, CaseIterable, Identifiable {
+    case clean = "clean"
+    case handwritten = "handwritten"
+
+    var id: String { rawValue }
+}
+
 enum ShuffleOption: String, CaseIterable {
     case off = "關閉"
     case songs = "隨機歌曲"
@@ -163,6 +187,30 @@ struct PodTrack: Identifiable, Hashable {
             return artworkImage
         }
         return mediaItem?.artwork?.image(at: size)
+    }
+
+    /// Reads locally embedded lyrics from Apple Music library (`MPMediaItem.lyrics`), or demo lyrics in Demo Mode.
+    var embeddedLyrics: String? {
+        if let raw = mediaItem?.lyrics?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+            return raw
+        }
+        if id.hasPrefix("demo-") {
+            return """
+            [PodWalk Lo-Fi Demo Lyrics]
+            \(title) — \(artist)
+
+            Late night neon through the train window
+            Chrome tape spinning soft and slow
+            Click wheel turning memories back to gold
+            Every track feels warm and never old
+
+            Hold the button, watch the reels unwind
+            Leave the noisy modern world behind
+            Press play again on Side A or Side B
+            Just you, the headphones, and pure melody
+            """
+        }
+        return nil
     }
 }
 

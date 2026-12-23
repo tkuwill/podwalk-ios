@@ -3,6 +3,7 @@ import SwiftUI
 enum IPodMenuPage: Hashable {
     case root
     case music
+    case coverFlow
     case playlists
     case playlistTracks(PodPlaylist)
     case artists
@@ -18,6 +19,7 @@ enum IPodMenuPage: Hashable {
         switch self {
         case .root: return "PodWalk"
         case .music: return L10n.t(.music, lang)
+        case .coverFlow: return L10n.t(.ipodCoverFlow, lang)
         case .playlists: return L10n.t(.playlists, lang)
         case .playlistTracks(let p): return p.name
         case .artists: return L10n.t(.artists, lang)
@@ -68,6 +70,8 @@ struct IPodScreenView: View {
     let selectedIndex: Int
     let windowStart: Int
     let isScrubbing: Bool
+    let isHoldLocked: Bool
+    let holdPulse: Bool
     let onVisibleRowCountChange: (Int) -> Void
 
     var body: some View {
@@ -78,6 +82,12 @@ struct IPodScreenView: View {
 
             if page == .nowPlaying {
                 IPodNowPlayingView(musicManager: musicManager, language: language, isScrubbing: isScrubbing)
+            } else if page == .coverFlow {
+                IPodCoverFlowView(
+                    albums: musicManager.albums,
+                    selectedIndex: selectedIndex,
+                    language: language
+                )
             } else if page == .root {
                 splitRootContent
             } else {
@@ -113,6 +123,23 @@ struct IPodScreenView: View {
                 .lineLimit(1)
 
             Spacer()
+
+            if isHoldLocked {
+                HStack(spacing: 3) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 10, weight: .black))
+                    if holdPulse {
+                        Text(L10n.t(.ipodHoldLocked, language))
+                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                    }
+                }
+                .foregroundColor(holdPulse ? .white : Color(hex: 0xEA580C))
+                .padding(.horizontal, holdPulse ? 5 : 2)
+                .padding(.vertical, 1.5)
+                .background(holdPulse ? Color(hex: 0xEA580C) : Color.clear)
+                .clipShape(Capsule())
+                .animation(.easeOut(duration: 0.18), value: holdPulse)
+            }
 
             if musicManager.isDemoMode {
                 Text("DEMO")

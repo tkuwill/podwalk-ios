@@ -24,6 +24,7 @@ final class AppleMusicManager: ObservableObject {
     @Published var playlists: [PodPlaylist] = []
     @Published var moodChannels: [MyMoodChannel] = []
     @Published var isAnalyzingMoodChannels: Bool = false
+    @Published var moodRefreshResultMessage: String? = nil
     @Published var activeMoodChannelKind: MyMoodChannelKind? = nil
     @Published var moodPreviewTracks: [MyMoodChannelKind: PodTrack] = [:]
 
@@ -434,10 +435,12 @@ final class AppleMusicManager: ObservableObject {
         isPlaying = false
     }
 
-    func refreshAndAnalyzeMoodChannels() {
+    func refreshAndAnalyzeMoodChannels(language: AppLanguage = .zhHant) {
         guard !isAnalyzingMoodChannels else { return }
         isAnalyzingMoodChannels = true
+        moodRefreshResultMessage = nil
         let startTime = Date()
+        let previousSongIDs = Set(songs.map { $0.id })
 
         if isDemoMode || authState != .authorized {
             let sourceSongs = songs.isEmpty ? DemoCatalog.tracks : songs
@@ -448,28 +451,94 @@ final class AppleMusicManager: ObservableObject {
                     guard let self else { return }
                     self.moodChannels = analyzed
                     self.isAnalyzingMoodChannels = false
+                    self.showMoodRefreshResult(L10n.moodRefreshResult(added: 0, total: sourceSongs.count, lang: language))
                 }
             }
             return
         }
 
-        // Re-query Apple Music library to pick up any newly downloaded songs, then re-analyze all 10 channels
+        // Re-query Apple Music library (songs, albums, artists, playlists) to pick up any newly added/downloaded tracks
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let songsQuery = MPMediaQuery.songs()
             let loadedSongs = (songsQuery.items ?? []).map { PodTrack(mediaItem: $0) }
+
+            let albumsQuery = MPMediaQuery.albums()
+            let loadedAlbums: [PodAlbum] = (albumsQuery.collections ?? []).compactMap { collection in
+                guard let rep = collection.representativeItem else { return nil }
+                let tracks = collection.items.map { PodTrack(mediaItem: $0) }
+                guard !tracks.isEmpty else { return nil }
+                return PodAlbum(
+                    id: String(rep.albumPersistentID),
+                    title: rep.albumTitle ?? "未知專輯",
+                    artist: rep.albumArtist ?? rep.artist ?? "未知藝人",
+                    tracks: tracks
+                )
+            }
+
+            let artistsQuery = MPMediaQuery.artists()
+            let loadedArtists: [PodArtist] = (artistsQuery.collections ?? []).compactMap { collection in
+                guard let rep = collection.representativeItem else { return nil }
+                let tracks = collection.items.map { PodTrack(mediaItem: $0) }
+                guard !tracks.isEmpty else { return nil }
+                return PodArtist(
+                    id: String(rep.artistPersistentID),
+                    name: rep.artist ?? "未知藝人",
+                    tracks: tracks
+                )
+            }
+
+            let playlistsQuery = MPMediaQuery.playlists()
+            let loadedPlaylists: [PodPlaylist] = (playlistsQuery.collections ?? []).compactMap { collection in
+                guard let playlist = collection as? MPMediaPlaylist else { return nil }
+                let tracks = playlist.items.map { PodTrack(mediaItem: $0) }
+                guard !tracks.isEmpty else { return nil }
+                return PodPlaylist(
+                    id: String(playlist.persistentID),
+                    name: playlist.name ?? "未命名歌單",
+                    tracks: tracks
+                )
+            }
+
             let analyzed = MyMoodEngine.analyze(songs: loadedSongs.isEmpty ? DemoCatalog.tracks : loadedSongs)
+            let newSongIDs = Set(loadedSongs.map { $0.id })
+            let addedCount = newSongIDs.subtracting(previousSongIDs).count
             let delay = max(0, 0.85 - Date().timeIntervalSince(startTime))
 
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 guard let self else { return }
                 if !loadedSongs.isEmpty {
                     self.songs = loadedSongs
-                    self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲、\(self.playlists.count) 個歌單"
+                    self.albums = loadedAlbums
+                    self.artists = loadedArtists
+                    self.playlists = loadedPlaylists
+                    self.libraryStatusMessage = "已同步 \(loadedSongs.count) 首歌曲、\(loadedPlaylists.count) 個歌單"
                 }
                 self.moodChannels = analyzed
                 self.isAnalyzingMoodChannels = false
+                self.showMoodRefreshResult(L10n.moodRefreshResult(added: addedCount, total: loadedSongs.count, lang: language))
             }
         }
+    }
+
+    private func showMoodRefreshResult(_ message: String) {
+        moodRefreshResultMessage = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
+            guard let self, self.moodRefreshResultMessage == message else { return }
+            self.moodRefreshResultMessage = nil
+        }
+    }
+
+    /// Auto-Reverse Cassette Side A / Side B flip: jumps to the opposite half of the active queue.
+    func flipCassetteSide() {
+        let queue = currentQueue.isEmpty ? songs : currentQueue
+        guard !queue.isEmpty else { return }
+        if queue.count == 1 {
+            seek(to: 0)
+            return
+        }
+        let halfStep = max(1, queue.count / 2)
+        let targetIndex = (currentQueueIndex + halfStep) % queue.count
+        play(tracks: queue, startingAt: targetIndex)
     }
 
     /// Picks a fresh random song from the channel (avoiding recently played/previewed songs in that channel)

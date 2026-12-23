@@ -2,6 +2,7 @@ import SwiftUI
 
 private enum E463ScreenPage: Hashable {
     case nowPlaying
+    case lyrics
     case coverScroll
     case myMoodChannels
     case homeGrid
@@ -16,6 +17,7 @@ private enum E463ScreenPage: Hashable {
     func headerTitle(_ lang: AppLanguage) -> String {
         switch self {
         case .nowPlaying: return L10n.t(.nowPlaying, lang)
+        case .lyrics: return L10n.t(.lyricsTitle, lang)
         case .coverScroll: return L10n.t(.coverScroll, lang)
         case .myMoodChannels: return L10n.t(.myMoodTitle, lang)
         case .homeGrid: return "HOME"
@@ -37,6 +39,7 @@ private enum E463OptionPage: Hashable {
     case coverSettings
     case coverUnit
     case coverStyle
+    case screensaver
     case shuffle
     case repeatMode
     case sleep
@@ -51,6 +54,7 @@ private enum E463OptionPage: Hashable {
         case .coverSettings: return L10n.t(.optionCoverSettings, lang)
         case .coverUnit: return L10n.t(.optionCoverUnit, lang)
         case .coverStyle: return L10n.t(.optionCoverStyle, lang)
+        case .screensaver: return L10n.t(.optionScreensaver, lang)
         case .shuffle: return L10n.t(.optionShuffle, lang)
         case .repeatMode: return L10n.t(.optionRepeat, lang)
         case .sleep: return L10n.t(.optionSleep, lang)
@@ -126,6 +130,14 @@ struct WalkmanE463View: View {
     // Toast hint when user tries switching player modes while inside MyMood Channels
     @State private var showModeLockedToast: Bool = false
     @State private var modeLockedToastWorkItem: DispatchWorkItem? = nil
+
+    // Standby screensaver & embedded lyrics scroll state
+    @State private var lastInteractionDate: Date = Date()
+    @State private var isScreensaverActive: Bool = false
+    @State private var idleCheckTimer: Timer? = nil
+    @State private var lyricsScrollLine: Int = 0
+    @State private var lyricsVisibleLineCount: Int = 8
+    @State private var horizontalIndexTimer: Timer? = nil
 
     private var lang: AppLanguage { settings.language }
 
@@ -329,11 +341,49 @@ struct WalkmanE463View: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+        .onAppear {
+            lastInteractionDate = Date()
+            startIdleScreensaverTimer()
+        }
         .onDisappear {
             stopAllHoldTimers()
+            idleCheckTimer?.invalidate()
+            idleCheckTimer = nil
             modeLockedToastWorkItem?.cancel()
             modeLockedToastWorkItem = nil
         }
+        .onChange(of: musicManager.currentTrack?.id) { _ in
+            lyricsScrollLine = 0
+        }
+    }
+
+    private func startIdleScreensaverTimer() {
+        idleCheckTimer?.invalidate()
+        idleCheckTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { _ in
+            Task { @MainActor in
+                guard !isScreensaverActive,
+                      currentPage == .nowPlaying,
+                      !isOptionOpen,
+                      settings.e463Screensaver != .off else { return }
+                if Date().timeIntervalSince(lastInteractionDate) >= 25.0 {
+                    withAnimation(.easeInOut(duration: 0.45)) {
+                        isScreensaverActive = true
+                    }
+                }
+            }
+        }
+    }
+
+    @discardableResult
+    private func wakeFromScreensaverIfNeeded() -> Bool {
+        lastInteractionDate = Date()
+        if isScreensaverActive {
+            withAnimation(.easeOut(duration: 0.22)) {
+                isScreensaverActive = false
+            }
+            return true
+        }
+        return false
     }
 
     private func triggerModeLockedHint() {
@@ -412,6 +462,8 @@ struct WalkmanE463View: View {
                     switch currentPage {
                     case .nowPlaying:
                         nowPlayingScreen(isCompact: isCompact)
+                    case .lyrics:
+                        lyricsScreen(isCompact: isCompact)
                     case .coverScroll:
                         coverScrollScreen(isCompact: isCompact)
                     case .myMoodChannels:
@@ -433,6 +485,18 @@ struct WalkmanE463View: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            if isScreensaverActive && settings.e463Screensaver != .off {
+                WalkmanScreensaverView(
+                    style: settings.e463Screensaver,
+                    accent: highlightAccent,
+                    track: musicManager.currentTrack,
+                    isPlaying: musicManager.isPlaying,
+                    language: lang,
+                    isCompact: isCompact
+                )
+                .transition(.opacity)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -1068,9 +1132,61 @@ struct WalkmanE463View: View {
         }
     }
 
+    private static func sectionBucketLabel(for text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return "etc." }
+        let upper = String(first).uppercased()
+        if let scalar = upper.unicodeScalars.first {
+            if scalar.value >= 65 && scalar.value <= 90 {
+                return upper
+            }
+            if scalar.value >= 48 && scalar.value <= 57 {
+                return "0-9"
+            }
+        }
+        return "etc."
+    }
+
+    private var supportsAlphabetIndexBar: Bool {
+        switch currentPage {
+        case .songs, .albums, .artists: return true
+        default: return false
+        }
+    }
+
+    private func computeSectionBuckets(for items: [E463ListItem]) -> [(label: String, firstIndex: Int)] {
+        guard supportsAlphabetIndexBar, items.count > 10 else { return [] }
+        var seen = Set<String>()
+        var result: [(label: String, firstIndex: Int)] = []
+        for (idx, item) in items.enumerated() {
+            let label = Self.sectionBucketLabel(for: item.title)
+            if !seen.contains(label) {
+                seen.insert(label)
+                result.append((label: label, firstIndex: idx))
+            }
+        }
+        return result.count > 1 ? result : []
+    }
+
+    private func jumpListSectionBucket(by delta: Int) {
+        let items = currentListItems
+        let buckets = computeSectionBuckets(for: items)
+        guard buckets.count > 1 else { return }
+        let safeIdx = max(0, min(listIndex, items.count - 1))
+        let currentLabel = Self.sectionBucketLabel(for: items[safeIdx].title)
+        let currentBucketIdx = buckets.firstIndex(where: { $0.label == currentLabel }) ?? 0
+        let nextBucketIdx = (currentBucketIdx + delta + buckets.count) % buckets.count
+        let targetIdx = buckets[nextBucketIdx].firstIndex
+        let maxStart = max(0, items.count - listVisibleCount)
+        listIndex = targetIdx
+        savedPageIndices[currentPage] = targetIdx
+        savedPageWindowStarts[currentPage] = max(0, min(targetIdx, maxStart))
+    }
+
     private var listScreen: some View {
         let items = currentListItems
         let safeIdx = items.isEmpty ? 0 : max(0, min(listIndex, items.count - 1))
+        let buckets = computeSectionBuckets(for: items)
 
         return Group {
             if items.isEmpty {
@@ -1083,93 +1199,237 @@ struct WalkmanE463View: View {
                         .foregroundColor(.white.opacity(0.7))
                 }
             } else {
-                GeometryReader { geo in
-                    let verticalPad: CGFloat = 4
-                    let rowSpacing: CGFloat = 2
-                    let targetRowH: CGFloat = 43
-                    let usableH = max(44, geo.size.height - verticalPad * 2)
-                    let visibleCount = max(3, Int(floor((usableH + rowSpacing) / (targetRowH + rowSpacing))))
-                    let showScrollbar = items.count > visibleCount
-                    let fallbackStart = max(0, min(safeIdx - visibleCount / 2, max(0, items.count - visibleCount)))
-                    let startIdx = HardwareViewportMath.adjustedWindowStart(
-                        currentStart: savedPageWindowStarts[currentPage] ?? fallbackStart,
-                        selectedIndex: safeIdx,
-                        visibleCount: visibleCount,
-                        totalCount: items.count
-                    )
-                    let endIdx = min(items.count, startIdx + visibleCount)
-                    let exactRowH: CGFloat = items.count > visibleCount
-                        ? (usableH - CGFloat(visibleCount - 1) * rowSpacing) / CGFloat(visibleCount)
-                        : targetRowH
+                VStack(spacing: 0) {
+                    if buckets.count > 1 {
+                        let curLabel = Self.sectionBucketLabel(for: items[safeIdx].title)
+                        let curPos = buckets.firstIndex(where: { $0.label == curLabel }) ?? 0
+                        let prevLabel = buckets[(curPos - 1 + buckets.count) % buckets.count].label
+                        let nextLabel = buckets[(curPos + 1) % buckets.count].label
 
-                    ZStack(alignment: .trailing) {
-                        VStack(spacing: rowSpacing) {
-                            ForEach(startIdx..<endIdx, id: \.self) { idx in
-                                let item = items[idx]
-                                let isSelected = (idx == safeIdx)
-                                let isCurrentlyPlaying = item.trackID != nil
-                                    && item.trackID == musicManager.currentTrack?.id
-                                HStack(spacing: 8) {
-                                    if isCurrentlyPlaying {
-                                        NowPlayingIndicatorBadge(size: 15)
-                                    }
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(item.title)
-                                            .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                                            .foregroundColor(.white)
-                                            .lineLimit(1)
-                                        if let sub = item.subtitle, !sub.isEmpty {
-                                            Text(sub)
-                                                .font(.system(size: 10))
-                                                .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
+                        HStack(spacing: 0) {
+                            Text(prevLabel)
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.45))
+                                .frame(maxWidth: .infinity)
+
+                            HStack(spacing: 6) {
+                                Text("◀")
+                                    .font(.system(size: 8.5, weight: .black))
+                                    .foregroundColor(Color(hex: 0xFACC15))
+                                Text(curLabel)
+                                    .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(Color(hex: 0xFACC15))
+                                Text("▶")
+                                    .font(.system(size: 8.5, weight: .black))
+                                    .foregroundColor(Color(hex: 0xFACC15))
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            Text(nextLabel)
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.45))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .frame(height: 22)
+                        .background(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.11), Color.white.opacity(0.04)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        Divider().background(Color.white.opacity(0.14))
+                    }
+
+                    GeometryReader { geo in
+                        let verticalPad: CGFloat = 4
+                        let rowSpacing: CGFloat = 2
+                        let targetRowH: CGFloat = 42
+                        let usableH = max(44, geo.size.height - verticalPad * 2)
+                        let visibleCount = max(3, Int(floor((usableH + rowSpacing) / (targetRowH + rowSpacing))))
+                        let showScrollbar = items.count > visibleCount
+                        let fallbackStart = max(0, min(safeIdx - visibleCount / 2, max(0, items.count - visibleCount)))
+                        let startIdx = HardwareViewportMath.adjustedWindowStart(
+                            currentStart: savedPageWindowStarts[currentPage] ?? fallbackStart,
+                            selectedIndex: safeIdx,
+                            visibleCount: visibleCount,
+                            totalCount: items.count
+                        )
+                        let endIdx = min(items.count, startIdx + visibleCount)
+                        let exactRowH: CGFloat = items.count > visibleCount
+                            ? (usableH - CGFloat(visibleCount - 1) * rowSpacing) / CGFloat(visibleCount)
+                            : targetRowH
+
+                        ZStack(alignment: .trailing) {
+                            VStack(spacing: rowSpacing) {
+                                ForEach(startIdx..<endIdx, id: \.self) { idx in
+                                    let item = items[idx]
+                                    let isSelected = (idx == safeIdx)
+                                    let isCurrentlyPlaying = item.trackID != nil
+                                        && item.trackID == musicManager.currentTrack?.id
+                                    HStack(spacing: 8) {
+                                        if isCurrentlyPlaying {
+                                            NowPlayingIndicatorBadge(size: 15)
+                                        }
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(item.title)
+                                                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                                                .foregroundColor(.white)
                                                 .lineLimit(1)
+                                            if let sub = item.subtitle, !sub.isEmpty {
+                                                Text(sub)
+                                                    .font(.system(size: 10))
+                                                    .foregroundColor(isSelected ? .white.opacity(0.88) : .white.opacity(0.55))
+                                                    .lineLimit(1)
+                                            }
+                                        }
+                                        Spacer()
+                                        if isSelected {
+                                            Image(systemName: "play.fill")
+                                                .font(.system(size: 9))
+                                                .foregroundColor(.white)
                                         }
                                     }
-                                    Spacer()
-                                    if isSelected {
-                                        Image(systemName: "play.fill")
-                                            .font(.system(size: 9))
-                                            .foregroundColor(.white)
-                                    }
+                                    .padding(.horizontal, 12)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: exactRowH)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
+                                    )
                                 }
-                                .padding(.horizontal, 12)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: exactRowH)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(isSelected ? highlightAccent.opacity(0.45) : Color.clear)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, verticalPad)
+                            .padding(.leading, 6)
+                            .padding(.trailing, showScrollbar ? 16 : 6)
+                            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                            .clipped()
+
+                            if showScrollbar {
+                                RetroVerticalScrollbar(
+                                    totalCount: items.count,
+                                    currentIndex: safeIdx,
+                                    visibleCount: visibleCount,
+                                    theme: .walkmanDark(accent: highlightAccent),
+                                    onScrubIndex: { _ in }
                                 )
+                            }
+                        }
+                        .onAppear {
+                            if listVisibleCount != visibleCount {
+                                listVisibleCount = visibleCount
+                            }
+                        }
+                        .onChange(of: visibleCount) { newVal in
+                            if listVisibleCount != newVal {
+                                listVisibleCount = newVal
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 3B. Embedded Lyrics Screen (Hardware-Scrolled)
+
+    private var currentLyricsLines: [String] {
+        guard let raw = musicManager.currentTrack?.embeddedLyrics else { return [] }
+        return raw.components(separatedBy: .newlines)
+    }
+
+    private func lyricsScreen(isCompact: Bool) -> some View {
+        let lines = currentLyricsLines
+
+        return VStack(spacing: 0) {
+            if let track = musicManager.currentTrack {
+                HStack(spacing: 6) {
+                    Image(systemName: "quote.bubble.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(highlightAccent)
+                    Text(track.title)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Spacer()
+                    Text(track.artist)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.white.opacity(0.62))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.06))
+
+                Divider().background(Color.white.opacity(0.14))
+            }
+
+            if lines.isEmpty {
+                VStack(spacing: 8) {
+                    Spacer()
+                    Image(systemName: "text.quote")
+                        .font(.system(size: 26))
+                        .foregroundColor(.white.opacity(0.45))
+                    Text(L10n.t(.lyricsUnavailable, lang))
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white.opacity(0.85))
+                    Text(L10n.t(.lyricsUnavailableDetail, lang))
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.55))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                GeometryReader { geo in
+                    let lineH: CGFloat = isCompact ? 19 : 21
+                    let visibleCount = max(4, Int(floor((geo.size.height - 10) / lineH)))
+                    let maxStart = max(0, lines.count - visibleCount)
+                    let startLine = max(0, min(lyricsScrollLine, maxStart))
+                    let endLine = min(lines.count, startLine + visibleCount)
+
+                    ZStack(alignment: .trailing) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(startLine..<endLine, id: \.self) { idx in
+                                Text(lines[idx].isEmpty ? " " : lines[idx])
+                                    .font(.system(size: isCompact ? 11.5 : 12.5, weight: .medium))
+                                    .foregroundColor(.white.opacity(0.92))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .frame(height: lineH)
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, verticalPad)
-                        .padding(.leading, 6)
-                        .padding(.trailing, showScrollbar ? 16 : 6)
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                        .clipped()
+                        .padding(.vertical, 5)
+                        .padding(.leading, 12)
+                        .padding(.trailing, lines.count > visibleCount ? 18 : 12)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
 
-                        if showScrollbar {
+                        if lines.count > visibleCount {
                             RetroVerticalScrollbar(
-                                totalCount: items.count,
-                                currentIndex: safeIdx,
+                                totalCount: max(1, maxStart + 1),
+                                currentIndex: startLine,
                                 visibleCount: visibleCount,
                                 theme: .walkmanDark(accent: highlightAccent),
                                 onScrubIndex: { _ in }
                             )
                         }
                     }
-                    .onAppear {
-                        if listVisibleCount != visibleCount {
-                            listVisibleCount = visibleCount
-                        }
-                    }
-                    .onChange(of: visibleCount) { newVal in
-                        if listVisibleCount != newVal {
-                            listVisibleCount = newVal
-                        }
-                    }
+                    .onAppear { lyricsVisibleLineCount = visibleCount }
+                    .onChange(of: visibleCount) { lyricsVisibleLineCount = $0 }
                 }
             }
+
+            Text(L10n.t(.lyricsScrollHint, lang))
+                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .foregroundColor(.white.opacity(0.52))
+                .lineLimit(1)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .background(Color.black.opacity(0.35))
         }
     }
 
@@ -1185,10 +1445,16 @@ struct WalkmanE463View: View {
                     E463OptionRow(id: "opt_update_mood", title: L10n.t(.myMoodUpdateChannels, lang), value: nil, hasSubmenu: false, isChecked: false)
                 )
             }
+            if currentPage == .nowPlaying {
+                baseRows.append(
+                    E463OptionRow(id: "opt_lyrics", title: L10n.t(.optionLyrics, lang), value: nil, hasSubmenu: false, isChecked: false)
+                )
+            }
             baseRows.append(contentsOf: [
                 E463OptionRow(id: "opt_eq", title: L10n.t(.optionEQ, lang), value: settings.e463EQ.rawValue, hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_color", title: L10n.t(.optionColor, lang), value: settings.e463Color.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_cover", title: L10n.t(.optionCoverSettings, lang), value: settings.e463CoverStyle.localizedName(lang), hasSubmenu: true, isChecked: false),
+                E463OptionRow(id: "opt_screensaver", title: L10n.t(.optionScreensaver, lang), value: settings.e463Screensaver.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_shuffle", title: L10n.t(.optionShuffle, lang), value: musicManager.shuffleOption.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_repeat", title: L10n.t(.optionRepeat, lang), value: musicManager.repeatOption.localizedName(lang), hasSubmenu: true, isChecked: false),
                 E463OptionRow(id: "opt_sleep", title: L10n.t(.optionSleep, lang), value: sleepText, hasSubmenu: true, isChecked: false),
@@ -1223,6 +1489,11 @@ struct WalkmanE463View: View {
         case .coverStyle:
             return WalkmanCoverScrollStyle.allCases.map { style in
                 E463OptionRow(id: "cstyle_\(style.rawValue)", title: style.localizedName(lang), value: nil, hasSubmenu: false, isChecked: settings.e463CoverStyle == style)
+            }
+
+        case .screensaver:
+            return WalkmanScreensaverStyle.allCases.map { style in
+                E463OptionRow(id: "ss_\(style.rawValue)", title: style.localizedName(lang), value: nil, hasSubmenu: false, isChecked: settings.e463Screensaver == style)
             }
 
         case .shuffle:
@@ -1389,6 +1660,7 @@ struct WalkmanE463View: View {
 
     private func handleOptionToggle() {
         stopAllHoldTimers()
+        if wakeFromScreensaverIfNeeded() { return }
         withAnimation(.easeInOut(duration: 0.18)) {
             if isOptionOpen {
                 optionStack = []
@@ -1492,6 +1764,7 @@ struct WalkmanE463View: View {
         case .coverSettings: return 0
         case .coverUnit: return WalkmanCoverBrowseUnit.allCases.firstIndex(of: settings.e463CoverBrowseUnit) ?? 0
         case .coverStyle: return WalkmanCoverScrollStyle.allCases.firstIndex(of: settings.e463CoverStyle) ?? 0
+        case .screensaver: return WalkmanScreensaverStyle.allCases.firstIndex(of: settings.e463Screensaver) ?? 0
         case .shuffle: return ShuffleOption.allCases.firstIndex(of: musicManager.shuffleOption) ?? 0
         case .repeatMode: return RepeatOption.allCases.firstIndex(of: musicManager.repeatOption) ?? 0
         case .sleep:
@@ -1515,10 +1788,18 @@ struct WalkmanE463View: View {
             case "opt_update_mood":
                 optionStack = []
                 optionSelectionStack = []
-                musicManager.refreshAndAnalyzeMoodChannels()
+                optionWindowStartStack = []
+                musicManager.refreshAndAnalyzeMoodChannels(language: lang)
+            case "opt_lyrics":
+                optionStack = []
+                optionSelectionStack = []
+                optionWindowStartStack = []
+                lyricsScrollLine = 0
+                pageStack.append(.lyrics)
             case "opt_eq": pushOptionSubmenu(.eq)
             case "opt_color": pushOptionSubmenu(.color)
             case "opt_cover": pushOptionSubmenu(.coverSettings)
+            case "opt_screensaver": pushOptionSubmenu(.screensaver)
             case "opt_shuffle": pushOptionSubmenu(.shuffle)
             case "opt_repeat": pushOptionSubmenu(.repeatMode)
             case "opt_sleep": pushOptionSubmenu(.sleep)
@@ -1562,6 +1843,14 @@ struct WalkmanE463View: View {
             if idx < all.count { settings.e463CoverStyle = all[idx] }
             popOptionMenu()
 
+        case .screensaver:
+            let all = WalkmanScreensaverStyle.allCases
+            if idx < all.count {
+                settings.e463Screensaver = all[idx]
+                lastInteractionDate = Date()
+            }
+            popOptionMenu()
+
         case .shuffle:
             let all = ShuffleOption.allCases
             if idx < all.count { musicManager.setShuffle(all[idx]) }
@@ -1595,8 +1884,17 @@ struct WalkmanE463View: View {
 
     private func handleBackOrHome() {
         stopAllHoldTimers()
+        if wakeFromScreensaverIfNeeded() { return }
         if isOptionOpen {
             popOptionMenu()
+            return
+        }
+        if currentPage == .lyrics {
+            if pageStack.count > 1 {
+                pageStack.removeLast()
+            } else {
+                pageStack = [.nowPlaying]
+            }
             return
         }
         if currentPage == .coverScroll {
@@ -1687,6 +1985,7 @@ struct WalkmanE463View: View {
     }
 
     private func handleUp() {
+        if wakeFromScreensaverIfNeeded() { return }
         if isOptionOpen {
             moveOptionSelection(by: -1)
             return
@@ -1694,6 +1993,8 @@ struct WalkmanE463View: View {
         switch currentPage {
         case .nowPlaying:
             enterCoverScroll(initialStep: -1)
+        case .lyrics:
+            lyricsScrollLine = max(0, lyricsScrollLine - 1)
         case .coverScroll:
             stepCoverScroll(by: -1, triggerTapTilt: true)
         case .myMoodChannels:
@@ -1709,6 +2010,7 @@ struct WalkmanE463View: View {
     }
 
     private func handleDown() {
+        if wakeFromScreensaverIfNeeded() { return }
         if isOptionOpen {
             moveOptionSelection(by: 1)
             return
@@ -1716,6 +2018,9 @@ struct WalkmanE463View: View {
         switch currentPage {
         case .nowPlaying:
             enterCoverScroll(initialStep: 1)
+        case .lyrics:
+            let maxStart = max(0, currentLyricsLines.count - lyricsVisibleLineCount)
+            lyricsScrollLine = min(maxStart, lyricsScrollLine + 1)
         case .coverScroll:
             stepCoverScroll(by: 1, triggerTapTilt: true)
         case .myMoodChannels:
@@ -1731,47 +2036,58 @@ struct WalkmanE463View: View {
     }
 
     private func handleLeft() {
+        if wakeFromScreensaverIfNeeded() { return }
         if isOptionOpen {
             popOptionMenu()
             return
         }
         switch currentPage {
-        case .nowPlaying, .myMoodChannels:
+        case .nowPlaying, .lyrics, .myMoodChannels:
             musicManager.previousTrack()
         case .coverScroll:
             jumpCoverAlbum(direction: -1)
         case .homeGrid:
             gridIndex = (gridIndex - 1 + 9) % 9
         default:
-            handleBackOrHome()
+            if computeSectionBuckets(for: currentListItems).count > 1 {
+                jumpListSectionBucket(by: -1)
+            } else {
+                handleBackOrHome()
+            }
         }
     }
 
     private func handleRight() {
+        if wakeFromScreensaverIfNeeded() { return }
         if isOptionOpen {
             activateCurrentOptionItem()
             return
         }
         switch currentPage {
-        case .nowPlaying, .myMoodChannels:
+        case .nowPlaying, .lyrics, .myMoodChannels:
             musicManager.nextTrack()
         case .coverScroll:
             jumpCoverAlbum(direction: 1)
         case .homeGrid:
             gridIndex = (gridIndex + 1) % 9
         default:
-            activateListItem(at: listIndex)
+            if computeSectionBuckets(for: currentListItems).count > 1 {
+                jumpListSectionBucket(by: 1)
+            } else {
+                activateListItem(at: listIndex)
+            }
         }
     }
 
     private func handleCenter() {
         stopAllHoldTimers()
+        if wakeFromScreensaverIfNeeded() { return }
         if isOptionOpen {
             activateCurrentOptionItem()
             return
         }
         switch currentPage {
-        case .nowPlaying:
+        case .nowPlaying, .lyrics:
             musicManager.togglePlayPause()
         case .coverScroll:
             playSelectedCoverAndExit()
@@ -1961,6 +2277,7 @@ struct WalkmanE463View: View {
 
     private func startVerticalHold(direction: Int) {
         stopVerticalHold()
+        if wakeFromScreensaverIfNeeded() { return }
         verticalHoldStartDate = Date()
 
         if isOptionOpen {
@@ -1980,6 +2297,19 @@ struct WalkmanE463View: View {
             guard !coverEntries.isEmpty else { return }
             enterCoverScroll(initialStep: direction, waterfall: true)
             startWaterfallTimer(direction: direction)
+
+        case .lyrics:
+            let maxStart = max(0, currentLyricsLines.count - lyricsVisibleLineCount)
+            lyricsScrollLine = max(0, min(maxStart, lyricsScrollLine + direction))
+            waterfallTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { _ in
+                Task { @MainActor in
+                    let maxS = max(0, currentLyricsLines.count - lyricsVisibleLineCount)
+                    let next = max(0, min(maxS, lyricsScrollLine + direction))
+                    if next != lyricsScrollLine {
+                        lyricsScrollLine = next
+                    }
+                }
+            }
 
         case .coverScroll:
             guard !coverEntries.isEmpty else { return }
@@ -2100,20 +2430,34 @@ struct WalkmanE463View: View {
     }
 
     private func startHorizontalHold(direction: Int) {
-        guard !isOptionOpen, (currentPage == .nowPlaying || currentPage == .myMoodChannels) else { return }
-        stopHorizontalHold()
-        fastSeekDirection = direction
-        fastSeekTickCount = 0
-        musicManager.beginFastSeek()
-        musicManager.stepFastSeek(delta: Double(direction) * 4.0)
+        if wakeFromScreensaverIfNeeded() { return }
+        guard !isOptionOpen else { return }
+        if currentPage == .nowPlaying || currentPage == .lyrics || currentPage == .myMoodChannels {
+            stopHorizontalHold()
+            fastSeekDirection = direction
+            fastSeekTickCount = 0
+            musicManager.beginFastSeek()
+            musicManager.stepFastSeek(delta: Double(direction) * 4.0)
 
-        fastSeekTimer = Timer.scheduledTimer(withTimeInterval: 0.14, repeats: true) { _ in
-            Task { @MainActor in
-                guard fastSeekDirection == direction else { return }
-                fastSeekTickCount += 1
-                let delta = fastSeekTickCount > 10 ? 8.0 : 4.0
-                musicManager.stepFastSeek(delta: Double(direction) * delta)
-                if fastSeekTickCount % 2 == 0 {
+            fastSeekTimer = Timer.scheduledTimer(withTimeInterval: 0.14, repeats: true) { _ in
+                Task { @MainActor in
+                    guard fastSeekDirection == direction else { return }
+                    fastSeekTickCount += 1
+                    let delta = fastSeekTickCount > 10 ? 8.0 : 4.0
+                    musicManager.stepFastSeek(delta: Double(direction) * delta)
+                    if fastSeekTickCount % 2 == 0 {
+                        HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                    }
+                }
+            }
+            return
+        }
+        if computeSectionBuckets(for: currentListItems).count > 1 {
+            stopHorizontalHold()
+            jumpListSectionBucket(by: direction)
+            horizontalIndexTimer = Timer.scheduledTimer(withTimeInterval: 0.24, repeats: true) { _ in
+                Task { @MainActor in
+                    jumpListSectionBucket(by: direction)
                     HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                 }
             }
@@ -2123,6 +2467,8 @@ struct WalkmanE463View: View {
     private func stopHorizontalHold() {
         fastSeekTimer?.invalidate()
         fastSeekTimer = nil
+        horizontalIndexTimer?.invalidate()
+        horizontalIndexTimer = nil
         if fastSeekDirection != 0 {
             fastSeekDirection = 0
             fastSeekTickCount = 0

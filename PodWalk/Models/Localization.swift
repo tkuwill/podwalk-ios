@@ -186,6 +186,26 @@ enum L10nKey: String {
     case optionNavHint
     case feedbackHaptics
     case feedbackClickSound
+    case optionScreensaver
+    case screensaverOff
+    case screensaverClock
+    case screensaverWave
+    case screensaverWakeHint
+    case optionLyrics
+    case lyricsTitle
+    case lyricsUnavailable
+    case lyricsUnavailableDetail
+    case lyricsScrollHint
+    case ipodCoverFlow
+    case ipodCoverFlowHint
+    case ipodHoldLocked
+    case cassetteShellTypeI
+    case cassetteShellTypeII
+    case cassetteShellTypeIV
+    case cassetteShellClear
+    case cassetteFontClean
+    case cassetteFontHandwritten
+    case cassetteFlipSide
 
     // Permissions / Settings Sheet
     case permNavTitle
@@ -248,6 +268,32 @@ enum L10n {
         case .de: return "Apple Music verbunden (\(count) Titel)"
         case .ru: return "Apple Music подключён (\(count) трек.)"
         case .es: return "Apple Music conectado (\(count) canciones)"
+        }
+    }
+
+    static func moodRefreshResult(added: Int, total: Int, lang: AppLanguage) -> String {
+        if added > 0 {
+            switch lang {
+            case .zhHant: return "已加入 \(added) 首新歌並更新頻道（共 \(total) 首）"
+            case .en: return "Added \(added) new songs & updated (\(total) total)"
+            case .ja: return "\(added) 曲を追加して更新しました（計 \(total) 曲）"
+            case .ko: return "새 곡 \(added)곡 추가 및 업데이트 (총 \(total)곡)"
+            case .fr: return "\(added) nouveaux titres ajoutés (\(total) au total)"
+            case .de: return "\(added) neue Titel hinzugefügt (gesamt \(total))"
+            case .ru: return "Добавлено \(added) треков (всего \(total))"
+            case .es: return "\(added) canciones nuevas añadidas (\(total) en total)"
+            }
+        } else {
+            switch lang {
+            case .zhHant: return "曲庫已是最新，無新增歌曲（共 \(total) 首）"
+            case .en: return "Library up to date — no new songs (\(total) total)"
+            case .ja: return "ライブラリは最新です（計 \(total) 曲）"
+            case .ko: return "보관함이 최신 상태입니다 (총 \(total)곡)"
+            case .fr: return "Bibliothèque à jour (\(total) titres)"
+            case .de: return "Mediathek aktuell (\(total) Titel)"
+            case .ru: return "Медиатека актуальна (всего \(total))"
+            case .es: return "Biblioteca actualizada (\(total) canciones)"
+            }
         }
     }
 
@@ -801,6 +847,92 @@ enum L10n {
             .de: "Drücke BACK, um MyMood vor dem Wechsel zu verlassen",
             .ru: "Нажмите BACK для выхода из MyMood перед сменой режима",
             .es: "Pulsa BACK para salir de MyMood antes de cambiar de modo"
+        ],
+        .optionScreensaver: [
+            .zhHant: "螢幕保護", .en: "Screensaver", .ja: "スクリーンセーバー", .ko: "화면 보호기",
+            .fr: "Écran de veille", .de: "Bildschirmschoner", .ru: "Заставка", .es: "Salvapantallas"
+        ],
+        .screensaverOff: [
+            .zhHant: "關閉", .en: "Off", .ja: "オフ", .ko: "끔",
+            .fr: "Désactivé", .de: "Aus", .ru: "Выкл.", .es: "Desactivado"
+        ],
+        .screensaverClock: [
+            .zhHant: "復古時鐘", .en: "Retro Clock", .ja: "レトロ時計", .ko: "레트로 시계",
+            .fr: "Horloge rétro", .de: "Retro-Uhr", .ru: "Ретро-часы", .es: "Reloj retro"
+        ],
+        .screensaverWave: [
+            .zhHant: "經典波紋", .en: "Classic Wave", .ja: "クラシックウェーブ", .ko: "클래식 웨이브",
+            .fr: "Vague classique", .de: "Klassische Welle", .ru: "Классическая волна", .es: "Onda clásica"
+        ],
+        .screensaverWakeHint: [
+            .zhHant: "按任意按鍵喚醒", .en: "Press any button to wake", .ja: "いずれかのキーで復帰", .ko: "아무 버튼이나 눌러 깨우기",
+            .fr: "Appuyez sur une touche", .de: "Beliebige Taste drücken", .ru: "Нажмите любую кнопку", .es: "Pulsa cualquier botón"
+        ],
+        .optionLyrics: [
+            .zhHant: "顯示歌詞", .en: "View Lyrics", .ja: "歌詞を表示", .ko: "가사 보기",
+            .fr: "Afficher les paroles", .de: "Liedtext anzeigen", .ru: "Показать текст", .es: "Ver letra"
+        ],
+        .lyricsTitle: [
+            .zhHant: "歌詞", .en: "Lyrics", .ja: "歌詞", .ko: "가사",
+            .fr: "Paroles", .de: "Liedtext", .ru: "Текст песни", .es: "Letra"
+        ],
+        .lyricsUnavailable: [
+            .zhHant: "此歌曲無內嵌歌詞", .en: "No Embedded Lyrics", .ja: "歌詞データがありません", .ko: "내장된 가사가 없습니다",
+            .fr: "Aucune parole intégrée", .de: "Kein eingebetteter Text", .ru: "Нет встроенного текста", .es: "Sin letra integrada"
+        ],
+        .lyricsUnavailableDetail: [
+            .zhHant: "iOS 僅開放讀取本機／同步至資料庫且含內嵌歌詞的曲目",
+            .en: "iOS only exposes locally synced tracks with embedded lyrics",
+            .ja: "iOSは歌詞が埋め込まれたライブラリ曲のみ読み取れます",
+            .ko: "iOS는 가사가 포함된 보관함 트랙만 읽을 수 있습니다",
+            .fr: "iOS n'expose que les pistes contenant des paroles intégrées",
+            .de: "iOS liest nur Titel mit eingebettetem Liedtext",
+            .ru: "iOS читает только треки со встроенным текстом",
+            .es: "iOS solo muestra letras integradas en tu biblioteca"
+        ],
+        .lyricsScrollHint: [
+            .zhHant: "▲▼ 捲動歌詞 · BACK 返回", .en: "▲▼ Scroll · BACK Return", .ja: "▲▼ スクロール · BACK 戻る", .ko: "▲▼ 스크롤 · BACK 돌아가기",
+            .fr: "▲▼ Défiler · BACK Retour", .de: "▲▼ Scrollen · BACK Zurück", .ru: "▲▼ Прокрутка · BACK Назад", .es: "▲▼ Desplazar · BACK Volver"
+        ],
+        .ipodCoverFlow: [
+            .zhHant: "Cover Flow", .en: "Cover Flow", .ja: "Cover Flow", .ko: "Cover Flow",
+            .fr: "Cover Flow", .de: "Cover Flow", .ru: "Cover Flow", .es: "Cover Flow"
+        ],
+        .ipodCoverFlowHint: [
+            .zhHant: "轉動轉盤翻唱片 · 中間鍵看曲目", .en: "Spin wheel to flip · Center for tracks", .ja: "ホイールで選択 · 中央で曲一覧", .ko: "휠로 넘기기 · 중앙으로 트랙 보기",
+            .fr: "Tournez la molette · Centre pour titres", .de: "Rad drehen · Mitte für Titel", .ru: "Крутите колесо · Центр для треков", .es: "Gira la rueda · Centro para canciones"
+        ],
+        .ipodHoldLocked: [
+            .zhHant: "HOLD 已鎖定", .en: "HOLD LOCKED", .ja: "HOLD ロック中", .ko: "HOLD 잠금",
+            .fr: "HOLD VERROUILLÉ", .de: "HOLD GESPERRT", .ru: "HOLD БЛОК.", .es: "HOLD BLOQUEADO"
+        ],
+        .cassetteShellTypeI: [
+            .zhHant: "Type I 鐵帶", .en: "Type I Normal", .ja: "Type I ノーマル", .ko: "Type I 노멀",
+            .fr: "Type I Normal", .de: "Type I Normal", .ru: "Type I Normal", .es: "Type I Normal"
+        ],
+        .cassetteShellTypeII: [
+            .zhHant: "Type II 鉻帶", .en: "Type II Chrome", .ja: "Type II ハイポジ", .ko: "Type II 크롬",
+            .fr: "Type II Chrome", .de: "Type II Chrom", .ru: "Type II Хром", .es: "Type II Cromo"
+        ],
+        .cassetteShellTypeIV: [
+            .zhHant: "Type IV 金屬帶", .en: "Type IV Metal", .ja: "Type IV メタル", .ko: "Type IV 메탈",
+            .fr: "Type IV Métal", .de: "Type IV Metall", .ru: "Type IV Металл", .es: "Type IV Metal"
+        ],
+        .cassetteShellClear: [
+            .zhHant: "透明冰晶殼", .en: "Crystal Clear", .ja: "クリアシェル", .ko: "투명 쉘",
+            .fr: "Cristal clair", .de: "Transparent", .ru: "Прозрачная", .es: "Cristal claro"
+        ],
+        .cassetteFontClean: [
+            .zhHant: "標準字", .en: "Clean", .ja: "標準", .ko: "기본",
+            .fr: "Standard", .de: "Standard", .ru: "Обычный", .es: "Estándar"
+        ],
+        .cassetteFontHandwritten: [
+            .zhHant: "手寫貼", .en: "Handwritten", .ja: "手書き", .ko: "손글씨",
+            .fr: "Manuscrit", .de: "Handschrift", .ru: "Рукописный", .es: "Manuscrito"
+        ],
+        .cassetteFlipSide: [
+            .zhHant: "翻面", .en: "FLIP A/B", .ja: "A/B反転", .ko: "A/B 반전",
+            .fr: "FACE A/B", .de: "SEITE A/B", .ru: "СТОРОНА", .es: "CARA A/B"
         ]
     ]
 }
@@ -880,6 +1012,36 @@ extension WalkmanCoverScrollStyle {
         switch self {
         case .walkmanConveyor: return L10n.t(.coverStyleConveyor, lang)
         case .cardCascade: return L10n.t(.coverStyleCascade, lang)
+        }
+    }
+}
+
+extension WalkmanScreensaverStyle {
+    func localizedName(_ lang: AppLanguage) -> String {
+        switch self {
+        case .off: return L10n.t(.screensaverOff, lang)
+        case .digitalClock: return L10n.t(.screensaverClock, lang)
+        case .retroWave: return L10n.t(.screensaverWave, lang)
+        }
+    }
+}
+
+extension CassetteShellStyle {
+    func localizedName(_ lang: AppLanguage) -> String {
+        switch self {
+        case .typeI: return L10n.t(.cassetteShellTypeI, lang)
+        case .typeII: return L10n.t(.cassetteShellTypeII, lang)
+        case .typeIV: return L10n.t(.cassetteShellTypeIV, lang)
+        case .clearCrystal: return L10n.t(.cassetteShellClear, lang)
+        }
+    }
+}
+
+extension CassetteLabelFont {
+    func localizedName(_ lang: AppLanguage) -> String {
+        switch self {
+        case .clean: return L10n.t(.cassetteFontClean, lang)
+        case .handwritten: return L10n.t(.cassetteFontHandwritten, lang)
         }
     }
 }

@@ -35,6 +35,18 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(e463CoverShowText, forKey: "pw_e463CoverShowText") }
     }
 
+    @Published var e463Screensaver: WalkmanScreensaverStyle {
+        didSet { UserDefaults.standard.set(e463Screensaver.rawValue, forKey: "pw_e463Screensaver") }
+    }
+
+    @Published var cassetteShell: CassetteShellStyle {
+        didSet { UserDefaults.standard.set(cassetteShell.rawValue, forKey: "pw_cassetteShell") }
+    }
+
+    @Published var cassetteLabelFont: CassetteLabelFont {
+        didSet { UserDefaults.standard.set(cassetteLabelFont.rawValue, forKey: "pw_cassetteLabelFont") }
+    }
+
     @Published var hapticsEnabled: Bool {
         didSet { UserDefaults.standard.set(hapticsEnabled, forKey: "pw_hapticsEnabled") }
     }
@@ -61,6 +73,9 @@ final class AppSettings: ObservableObject {
         self.e463CoverBrowseUnit = WalkmanCoverBrowseUnit(rawValue: defaults.string(forKey: "pw_e463CoverBrowseUnit") ?? "") ?? .albums
         self.e463CoverStyle = WalkmanCoverScrollStyle(rawValue: defaults.string(forKey: "pw_e463CoverStyle") ?? "") ?? .walkmanConveyor
         self.e463CoverShowText = defaults.object(forKey: "pw_e463CoverShowText") as? Bool ?? true
+        self.e463Screensaver = WalkmanScreensaverStyle(rawValue: defaults.string(forKey: "pw_e463Screensaver") ?? "") ?? .digitalClock
+        self.cassetteShell = CassetteShellStyle(rawValue: defaults.string(forKey: "pw_cassetteShell") ?? "") ?? .typeII
+        self.cassetteLabelFont = CassetteLabelFont(rawValue: defaults.string(forKey: "pw_cassetteLabelFont") ?? "") ?? .handwritten
         self.hapticsEnabled = defaults.object(forKey: "pw_hapticsEnabled") as? Bool ?? true
         self.clickSoundEnabled = defaults.object(forKey: "pw_clickSoundEnabled") as? Bool ?? true
         let savedSens = defaults.double(forKey: "pw_wheelSensitivity")
@@ -101,5 +116,15 @@ final class AppSettings: ObservableObject {
         let all = WalkmanEQPreset.allCases
         guard let idx = all.firstIndex(of: e463EQ) else { return }
         e463EQ = all[(idx + 1) % all.count]
+    }
+
+    func cycleCassetteShell() {
+        let all = CassetteShellStyle.allCases
+        guard let idx = all.firstIndex(of: cassetteShell) else { return }
+        cassetteShell = all[(idx + 1) % all.count]
+    }
+
+    func toggleCassetteLabelFont() {
+        cassetteLabelFont = (cassetteLabelFont == .handwritten) ? .clean : .handwritten
     }
 }

@@ -10,6 +10,8 @@ struct IPodView: View {
     @State private var windowStartStack: [Int] = [0]
     @State private var visibleRowCount: Int = 7
     @State private var isScrubbing: Bool = false
+    @State private var isHoldLocked: Bool = false
+    @State private var holdLockPulse: Bool = false
 
     private var lang: AppLanguage { settings.language }
 
@@ -44,7 +46,12 @@ struct IPodView: View {
                     topUtilityBar
                         .padding(.horizontal, horizontalPad)
                         .padding(.top, isCompact ? 4 : 8)
-                        .padding(.bottom, isCompact ? 8 : 12)
+                        .padding(.bottom, isCompact ? 4 : 6)
+
+                    // Classic iPod top-edge physical orange HOLD slider switch
+                    holdSwitchBar
+                        .padding(.horizontal, horizontalPad + 4)
+                        .padding(.bottom, isCompact ? 4 : 6)
 
                     // Classic iPod LCD Screen (Strictly non-touch hardware display)
                     IPodScreenView(
@@ -55,6 +62,8 @@ struct IPodView: View {
                         selectedIndex: clampedSelection,
                         windowStart: currentWindowStart,
                         isScrubbing: isScrubbing,
+                        isHoldLocked: isHoldLocked,
+                        holdPulse: holdLockPulse,
                         onVisibleRowCountChange: { count in
                             if visibleRowCount != count {
                                 visibleRowCount = count
@@ -67,19 +76,37 @@ struct IPodView: View {
 
                     Spacer(minLength: isCompact ? 8 : 14)
 
-                    // Precision Click Wheel
+                    // Precision Click Wheel (locked when HOLD switch is engaged)
                     ClickWheelView(
                         chassis: settings.ipodChassis,
-                        hapticsEnabled: settings.hapticsEnabled,
-                        clickSoundEnabled: settings.clickSoundEnabled,
+                        hapticsEnabled: settings.hapticsEnabled && !isHoldLocked,
+                        clickSoundEnabled: settings.clickSoundEnabled && !isHoldLocked,
                         sensitivity: settings.wheelSensitivity,
                         wheelDiameter: wheelSize,
-                        onScroll: handleWheelScroll,
-                        onMenuTap: handleMenuBack,
-                        onCenterTap: handleCenterAction,
-                        onPlayPauseTap: { musicManager.togglePlayPause() },
-                        onNextTap: { musicManager.nextTrack() },
-                        onPrevTap: { musicManager.previousTrack() }
+                        onScroll: { step in
+                            guard !isHoldLocked else { triggerHoldLockedFeedback(); return }
+                            handleWheelScroll(step)
+                        },
+                        onMenuTap: {
+                            guard !isHoldLocked else { triggerHoldLockedFeedback(); return }
+                            handleMenuBack()
+                        },
+                        onCenterTap: {
+                            guard !isHoldLocked else { triggerHoldLockedFeedback(); return }
+                            handleCenterAction()
+                        },
+                        onPlayPauseTap: {
+                            guard !isHoldLocked else { triggerHoldLockedFeedback(); return }
+                            musicManager.togglePlayPause()
+                        },
+                        onNextTap: {
+                            guard !isHoldLocked else { triggerHoldLockedFeedback(); return }
+                            musicManager.nextTrack()
+                        },
+                        onPrevTap: {
+                            guard !isHoldLocked else { triggerHoldLockedFeedback(); return }
+                            musicManager.previousTrack()
+                        }
                     )
 
                     Spacer(minLength: isCompact ? 8 : 14)
@@ -117,6 +144,67 @@ struct IPodView: View {
         }
     }
 
+    // MARK: - Classic Top-Edge Physical HOLD Switch
+
+    private var holdSwitchBar: some View {
+        HStack {
+            Spacer()
+            Button {
+                HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                    isHoldLocked.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("HOLD")
+                        .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundColor(isHoldLocked ? Color(hex: 0xF97316) : utilityTextColor.opacity(0.65))
+
+                    // Recessed metallic slider channel revealing classic orange strip when locked
+                    ZStack(alignment: isHoldLocked ? .trailing : .leading) {
+                        Capsule()
+                            .fill(isHoldLocked ? Color(hex: 0xEA580C) : Color.black.opacity(settings.ipodChassis == .silver ? 0.22 : 0.55))
+                            .frame(width: 34, height: 14)
+                            .overlay(
+                                Capsule()
+                                    .stroke(Color.white.opacity(settings.ipodChassis == .silver ? 0.45 : 0.16), lineWidth: 0.8)
+                            )
+
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: 0xF3F4F6), Color(hex: 0x9CA3AF)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(width: 19, height: 11)
+                            .shadow(color: .black.opacity(0.35), radius: 1, x: 0, y: 1)
+                            .padding(.horizontal, 1.5)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(utilityPillBackground)
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func triggerHoldLockedFeedback() {
+        HapticManager.shared.lockedBump(haptics: settings.hapticsEnabled)
+        withAnimation(.easeOut(duration: 0.14)) {
+            holdLockPulse = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                holdLockPulse = false
+            }
+        }
+    }
+
     // MARK: - Menu Rows Generation
 
     private var currentRows: [IPodMenuRow] {
@@ -132,11 +220,14 @@ struct IPodView: View {
             ]
         case .music:
             return [
+                IPodMenuRow(id: "m_coverflow", title: L10n.t(.ipodCoverFlow, lang), badge: "\(musicManager.albums.count)"),
                 IPodMenuRow(id: "m_playlists", title: L10n.t(.playlists, lang), badge: "\(musicManager.playlists.count)"),
                 IPodMenuRow(id: "m_artists", title: L10n.t(.artists, lang), badge: "\(musicManager.artists.count)"),
                 IPodMenuRow(id: "m_albums", title: L10n.t(.albums, lang), badge: "\(musicManager.albums.count)"),
                 IPodMenuRow(id: "m_songs", title: L10n.t(.songs, lang), badge: "\(musicManager.songs.count)")
             ]
+        case .coverFlow:
+            return []
         case .playlists:
             return musicManager.playlists.map {
                 IPodMenuRow(id: $0.id, title: $0.name, badge: "\($0.tracks.count)")
@@ -192,6 +283,10 @@ struct IPodView: View {
     }
 
     private var clampedSelection: Int {
+        if currentPage == .coverFlow {
+            guard !musicManager.albums.isEmpty else { return 0 }
+            return max(0, min(currentSelection, musicManager.albums.count - 1))
+        }
         guard !currentRows.isEmpty else { return 0 }
         return max(0, min(currentSelection, currentRows.count - 1))
     }
@@ -199,7 +294,7 @@ struct IPodView: View {
     // MARK: - Navigation & Wheel Logic
 
     private func setCurrentSelection(_ newIndex: Int) {
-        let count = currentRows.count
+        let count = (currentPage == .coverFlow) ? musicManager.albums.count : currentRows.count
         let clamped = count > 0 ? max(0, min(newIndex, count - 1)) : 0
         if selectionStack.isEmpty {
             selectionStack = [clamped]
@@ -249,6 +344,14 @@ struct IPodView: View {
             return
         }
 
+        if currentPage == .coverFlow {
+            let count = musicManager.albums.count
+            guard count > 0 else { return }
+            let next = ((clampedSelection + step) % count + count) % count
+            setCurrentSelection(next)
+            return
+        }
+
         let count = currentRows.count
         guard count > 0 else { return }
         let next = ((clampedSelection + step) % count + count) % count
@@ -258,6 +361,13 @@ struct IPodView: View {
     private func handleCenterAction() {
         if currentPage == .nowPlaying {
             isScrubbing.toggle()
+            return
+        }
+
+        if currentPage == .coverFlow {
+            let idx = clampedSelection
+            guard idx < musicManager.albums.count else { return }
+            pushPage(.albumTracks(musicManager.albums[idx]))
             return
         }
 
@@ -286,12 +396,22 @@ struct IPodView: View {
 
         case .music:
             switch idx {
-            case 0: pushPage(.playlists)
-            case 1: pushPage(.artists)
-            case 2: pushPage(.albums)
-            case 3: pushPage(.songs)
+            case 0:
+                pushPage(.coverFlow)
+                // Start Cover Flow centered on the currently playing song's album if available!
+                if let cur = musicManager.currentTrack,
+                   let matched = musicManager.albums.firstIndex(where: { $0.tracks.contains(where: { $0.id == cur.id }) || $0.title == cur.album }) {
+                    setCurrentSelection(matched)
+                }
+            case 1: pushPage(.playlists)
+            case 2: pushPage(.artists)
+            case 3: pushPage(.albums)
+            case 4: pushPage(.songs)
             default: break
             }
+
+        case .coverFlow:
+            break
 
         case .playlists:
             let playlist = musicManager.playlists[idx]

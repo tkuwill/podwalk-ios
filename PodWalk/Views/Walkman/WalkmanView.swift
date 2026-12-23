@@ -8,6 +8,9 @@ struct WalkmanView: View {
     @State private var showLibrarySheet: Bool = false
     @State private var isDraggingSlider: Bool = false
     @State private var sliderTime: TimeInterval = 0
+    @State private var isSideB: Bool = false
+    @State private var flipAngle: Double = 0
+    @State private var isFlippingTape: Bool = false
 
     private var lang: AppLanguage { settings.language }
 
@@ -37,33 +40,78 @@ struct WalkmanView: View {
                         .padding(.horizontal, geo.size.width <= 375 ? 14 : 18)
                         .padding(.top, isCompact ? 4 : 8)
 
-                    // Metallic Walkman Brand Plate
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("PODWALK")
-                                .font(.system(size: 10.5, weight: .black, design: .monospaced))
-                                .tracking(2.5)
-                                .foregroundColor(.white.opacity(0.65))
-                            Text("STEREO CASSETTE DECK")
-                                .font(.system(size: 14.5, weight: .heavy, design: .rounded))
-                                .tracking(0.6)
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
+                    // Metallic Walkman Brand Plate + Shell/Font Quick Pills
+                    VStack(spacing: isCompact ? 5 : 6) {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("PODWALK")
+                                    .font(.system(size: 10.5, weight: .black, design: .monospaced))
+                                    .tracking(2.5)
+                                    .foregroundColor(.white.opacity(0.65))
+                                Text("STEREO CASSETTE DECK")
+                                    .font(.system(size: 14.5, weight: .heavy, design: .rounded))
+                                    .tracking(0.6)
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.72)
+                            }
+                            Spacer(minLength: 6)
+                            Button {
+                                HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                settings.cycleWalkmanStyle()
+                            } label: {
+                                Text(settings.walkmanStyle.localizedName(lang))
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(.white.opacity(0.92))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.white.opacity(0.14))
+                                    .clipShape(Capsule())
+                            }
                         }
-                        Spacer(minLength: 6)
-                        Button {
-                            HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
-                            settings.cycleWalkmanStyle()
-                        } label: {
-                            Text(settings.walkmanStyle.localizedName(lang))
-                                .font(.system(size: 10.5, weight: .bold))
+
+                        // Compact Tape Shell & Label Font Selectors
+                        HStack(spacing: 6) {
+                            Button {
+                                HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    settings.cycleCassetteShell()
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "recordingtape")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                    Text(settings.cassetteShell.localizedName(lang))
+                                        .font(.system(size: 10, weight: .bold))
+                                        .lineLimit(1)
+                                }
                                 .foregroundColor(.white.opacity(0.92))
-                                .lineLimit(1)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(Color.white.opacity(0.14))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.white.opacity(0.12))
                                 .clipShape(Capsule())
+                            }
+
+                            Button {
+                                HapticManager.shared.wheelTick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+                                settings.toggleCassetteLabelFont()
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: settings.cassetteLabelFont == .handwritten ? "pencil.line" : "textformat")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                    Text(settings.cassetteLabelFont.localizedName(lang))
+                                        .font(.system(size: 10, weight: .bold))
+                                        .lineLimit(1)
+                                }
+                                .foregroundColor(.white.opacity(0.92))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.white.opacity(0.12))
+                                .clipShape(Capsule())
+                            }
+
+                            Spacer(minLength: 0)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -78,12 +126,16 @@ struct WalkmanView: View {
                         isPlaying: musicManager.isPlaying,
                         progress: progressRatio,
                         style: settings.walkmanStyle,
+                        shellStyle: settings.cassetteShell,
+                        labelFont: settings.cassetteLabelFont,
+                        isSideB: isSideB,
+                        flipAngle: flipAngle,
                         language: lang,
                         deckHeight: deckH
                     )
                     .padding(.horizontal, 18)
 
-                    // Scrub Slider + Shuffle / Repeat Controls
+                    // Scrub Slider + Shuffle / Repeat / Sleep / Side A-B Flip Controls
                     VStack(spacing: 8) {
                         Slider(
                             value: Binding(
@@ -103,7 +155,7 @@ struct WalkmanView: View {
                         )
                         .tint(accentColor)
 
-                        HStack(spacing: 12) {
+                        HStack(spacing: 8) {
                             miniToggleButton(
                                 icon: "shuffle",
                                 label: "SHUFFLE",
@@ -129,6 +181,14 @@ struct WalkmanView: View {
                             ) {
                                 HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
                                 musicManager.cycleSleepTimer()
+                            }
+
+                            miniToggleButton(
+                                icon: "arrow.triangle.2.circlepath",
+                                label: L10n.t(.cassetteFlipSide, lang),
+                                active: isSideB
+                            ) {
+                                performCassetteSideFlip()
                             }
                         }
                     }
@@ -185,6 +245,10 @@ struct WalkmanView: View {
                 Text(musicManager.isPlaying ? "► PLAY" : "❚❚ PAUSE")
                     .font(.system(size: 11, weight: .black, design: .monospaced))
                     .foregroundColor(lcdTextColor)
+
+                Text(isSideB ? "[SIDE B]" : "[SIDE A]")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundColor(isSideB ? accentColor : lcdTextColor.opacity(0.75))
 
                 if musicManager.isDemoMode {
                     Text("[DEMO]")
@@ -289,17 +353,40 @@ struct WalkmanView: View {
         )
     }
 
+    private func performCassetteSideFlip() {
+        guard !isFlippingTape else { return }
+        isFlippingTape = true
+        HapticManager.shared.walkmanMechanicalClick(haptics: settings.hapticsEnabled, sound: settings.clickSoundEnabled)
+
+        withAnimation(.easeIn(duration: 0.18)) {
+            flipAngle = 90
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            isSideB.toggle()
+            flipAngle = -90
+            musicManager.flipCassetteSide()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                flipAngle = 0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
+                isFlippingTape = false
+            }
+        }
+    }
+
     private func miniToggleButton(icon: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 9.5, weight: .bold))
                 Text(label)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .foregroundColor(active ? Color.black : Color.white.opacity(0.75))
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 4)
             .padding(.vertical, 6)
             .background(active ? accentColor : Color.white.opacity(0.1))
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))

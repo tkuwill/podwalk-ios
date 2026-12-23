@@ -73,6 +73,31 @@ struct MyMoodChannelsView: View {
                     )
                 }
                 .transition(.opacity)
+            } else if let resultMessage = musicManager.moodRefreshResultMessage {
+                VStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(Color(hex: 0x84CC16))
+                        Text(resultMessage)
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color(hex: 0x10131A).opacity(0.94))
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(Color(hex: 0x84CC16).opacity(0.6), lineWidth: 1)
+                    )
+                    .padding(.top, 10)
+                    .padding(.horizontal, 12)
+                    Spacer()
+                }
+                .transition(.opacity)
             }
         }
     }
