@@ -255,8 +255,7 @@ struct IPodScreenView: View {
                     ForEach(startIdx..<endIdx, id: \.self) { index in
                         let row = rows[index]
                         let isSelected = (index == safeIdx)
-                        let isCurrentlyPlaying = musicManager.isPlaying
-                            && row.trackID != nil
+                        let isCurrentlyPlaying = row.trackID != nil
                             && row.trackID == musicManager.currentTrack?.id
                         HStack(spacing: 6) {
                             if isCurrentlyPlaying {

@@ -1107,8 +1107,7 @@ struct WalkmanE463View: View {
                             ForEach(startIdx..<endIdx, id: \.self) { idx in
                                 let item = items[idx]
                                 let isSelected = (idx == safeIdx)
-                                let isCurrentlyPlaying = musicManager.isPlaying
-                                    && item.trackID != nil
+                                let isCurrentlyPlaying = item.trackID != nil
                                     && item.trackID == musicManager.currentTrack?.id
                                 HStack(spacing: 8) {
                                     if isCurrentlyPlaying {

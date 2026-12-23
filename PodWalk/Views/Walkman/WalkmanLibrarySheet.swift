@@ -94,7 +94,7 @@ struct WalkmanLibrarySheet: View {
 
                     case .songs:
                         ForEach(Array(filteredSongs.enumerated()), id: \.element.id) { index, track in
-                            let isCurrentlyPlaying = musicManager.isPlaying && musicManager.currentTrack?.id == track.id
+                            let isCurrentlyPlaying = musicManager.currentTrack?.id == track.id
                             Button {
                                 musicManager.play(tracks: filteredSongs, startingAt: index)
                                 dismiss()
@@ -139,7 +139,7 @@ struct WalkmanLibrarySheet: View {
     private func trackListView(title: String, tracks: [PodTrack]) -> some View {
         List {
             ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
-                let isCurrentlyPlaying = musicManager.isPlaying && musicManager.currentTrack?.id == track.id
+                let isCurrentlyPlaying = musicManager.currentTrack?.id == track.id
                 Button {
                     musicManager.play(tracks: tracks, startingAt: index)
                     dismiss()
