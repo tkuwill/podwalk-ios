@@ -1,0 +1,72 @@
+# PodWalk 安裝教學與常見問題
+
+<p align="center">
+  <a href="../README.zh-TW.md">← 返回 README</a> •
+  <a href="INSTALL.md">English</a> •
+  <b>繁體中文</b>
+</p>
+
+完全不需要 Mac 或付費開發者帳號——只要有**免費 Apple ID**，就能把 PodWalk 側載到 **iOS 16.0+** 的 iPhone 上使用。
+
+---
+
+## 方法一：直接下載 IPA ＋ Sideloadly（Windows / macOS 推薦）
+
+1. 開啟 **[Releases](https://github.com/tkuwill/podwalk-ios/releases/latest)** 頁面，直接點擊下載 **`PodWalk.ipa`**（免登入 GitHub、免解壓縮）。
+2. 用傳輸線連接 iPhone 與電腦，並在手機上點選**信任此電腦**。
+3. 開啟 [Sideloadly](https://sideloadly.io/)，拖入 `PodWalk.ipa`、登入 Apple ID 並按 **Start**。
+   - *小提示：若覆蓋舊版時卡住，請先解鎖手機、手動刪除舊版 PodWalk 後再重試一次。*
+4. **首次安裝必做（iPhone 端）**：
+   - 前往 **設定 → 隱私權與安全性 → 開發者模式** 開啟（若提示重新開機請依指示重開）。
+   - 前往 **設定 → 一般 → VPN 與裝置管理**，點選你的 Apple ID 並按**信任**。
+5. *（選用：免插線自動 Wi-Fi 7 天續簽）*：
+   - 在 Windows 的「**Apple 裝置（Apple Devices）**」App（或 macOS Finder／iTunes）勾選「**在 Wi-Fi 網路上顯示此 iPhone**」。
+   - 在 Sideloadly 的 Start 左側開啟 **自動續簽（`🔄`）** 圖示。之後只要電腦與手機在同一個 Wi-Fi（或電腦連手機熱點）就會自動續滿 7 天。
+
+---
+
+## 方法二：AltStore Classic / SideStore 軟體源（支援自動更新）
+
+若你原本就有安裝 [AltStore Classic](https://altstore.io/) 或 [SideStore](https://sidestore.io/)，可直接訂閱官方軟體源並自動接收新版推送：
+
+1. 開啟 AltStore Classic 或 SideStore → **Sources** → **`+`**。
+2. 貼上以下網址：
+   ```text
+   https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/source.json
+   ```
+3. 在新增的軟體源中找到 **PodWalk** 並點選安裝。
+
+> **重要提醒**：請勿以同一個免費 Apple ID 同時混用 Sideloadly 與 SideStore／AltStore，以免簽章憑證互相覆蓋失效。
+
+---
+
+## 方法三：透過 GitHub Actions 自行雲端編譯
+
+1. Fork 或推送程式碼到你的 GitHub 倉庫（`main` 或 `master` 分支）。
+2. 打開 **Actions** 分頁 → 點進最新一次完成的 `Build PodWalk iOS IPA`。
+3. 下載 **Artifacts** 內的 **`PodWalk-iOS-IPA`**，解壓縮取得 `PodWalk.ipa`。
+4. 依照上方「方法一」或「方法二」安裝到 iPhone。
+
+---
+
+## 常見問題（FAQ）
+
+### 支援 Spotify、YouTube Music、KKBOX，或從「檔案」App 丟 MP3 嗎？
+不支援。PodWalk 僅透過 iOS 官方 `MediaPlayer` 框架讀取系統音樂資料庫：
+- **支援**：Apple Music 資料庫歌曲（支援無損／杜比全景聲），以及透過 Finder／Apple 裝置／iTunes 同步進 iOS 內建「音樂」App 的**本機音樂**（即使沒訂閱 Apple Music 也能完整使用）。
+- **不支援**：Spotify、YouTube Music、KKBOX、Tidal，或直接從「檔案」App 匯入 MP3／FLAC。
+
+### 授權後還是顯示展示模式（Demo Mode）或沒有歌？
+1. 若為 Apple Music 訂閱戶，請確認 iPhone **設定 → App → 音樂 → 同步資料庫** 已開啟；若為本機檔案，請先確認內建「音樂」App 內已有同步好的歌曲。
+2. 回到 PodWalk 點右上角 **Music／Demo** 膠囊 → **重新同步 Apple Music 資料庫**。
+
+### 為什麼 PW-463 畫面上的 EQ 切換沒有改變實際音質？
+因為 iOS 系統限制，第三方 App 無法攔截或修改 Apple Music／系統播放器的音訊輸出。PW-463 上的 EQ 標籤屬於懷舊視覺指示；若想調整 Apple Music 實際等化器，請至 iPhone **設定 → App → 音樂 → 等化器** 設定。
+
+### 加了新歌，為什麼「我的心情」頻道沒有自動把它算進去？
+這是比照經典隨身聽刻意分離的設計：
+- 「重新同步資料庫」只會更新歌曲／專輯／歌手／播放列表，不會偷改心情頻道。
+- 進入「我的心情」時若偵測到尚未分析的新歌，上方會跳出提示膠囊；只要按 **`OPTION → 更新頻道`**，就會把新歌分析進 10 個頻道並回報新增首數。
+
+### 為什麼部分歌曲看不到歌詞？
+PodWalk 讀取的是系統開放的**本機內嵌歌詞**（`MPMediaItem.lyrics`）。Apple Music 串流即時抓下來的動態歌詞，受 iOS 權限限制不開放給第三方 App 讀取。
