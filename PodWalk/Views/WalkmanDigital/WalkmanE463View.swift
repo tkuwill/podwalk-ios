@@ -607,18 +607,12 @@ struct WalkmanE463View: View {
                     accent: highlightAccent,
                     track: musicManager.currentTrack,
                     isPlaying: musicManager.isPlaying,
+                    isHoldLocked: isHoldLocked,
+                    isHoldBlinkDimmed: isHoldBlinkDimmed,
                     language: lang,
                     isCompact: isCompact
                 )
                 .transition(.opacity)
-                .overlay(alignment: .topLeading) {
-                    if isHoldLocked {
-                        sonyYellowHoldBadge
-                            .opacity(isHoldBlinkDimmed ? 0.12 : 1.0)
-                            .padding(.leading, 10)
-                            .padding(.top, 6)
-                    }
-                }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

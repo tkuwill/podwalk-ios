@@ -7,8 +7,22 @@ struct WalkmanScreensaverView: View {
     let accent: Color
     let track: PodTrack?
     let isPlaying: Bool
+    let isHoldLocked: Bool
+    let isHoldBlinkDimmed: Bool
     let language: AppLanguage
     let isCompact: Bool
+
+    private var yellowHoldBadge: some View {
+        Text("HOLD")
+            .font(.system(size: 8.5, weight: .black, design: .monospaced))
+            .tracking(0.4)
+            .foregroundColor(Color(hex: 0x111317))
+            .padding(.horizontal, 4.5)
+            .padding(.vertical, 1.5)
+            .background(Color(hex: 0xFACC15))
+            .cornerRadius(2)
+            .opacity(isHoldBlinkDimmed ? 0.12 : 1.0)
+    }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: style == .retroWave ? (1.0 / 20.0) : 1.0)) { context in
@@ -33,45 +47,53 @@ struct WalkmanScreensaverView: View {
         let secStr = Self.secondsFormatter.string(from: now)
         let dateStr = Self.dateFormatter.string(from: now)
 
-        return VStack(spacing: isCompact ? 6 : 10) {
-            Spacer(minLength: 4)
+        return ZStack(alignment: .topLeading) {
+            VStack(spacing: isCompact ? 6 : 10) {
+                Spacer(minLength: 4)
 
-            Text(dateStr)
-                .font(.system(size: isCompact ? 10 : 11, weight: .semibold, design: .monospaced))
-                .tracking(1.6)
-                .foregroundColor(accent.opacity(0.75))
+                Text(dateStr)
+                    .font(.system(size: isCompact ? 10 : 11, weight: .semibold, design: .monospaced))
+                    .tracking(1.6)
+                    .foregroundColor(accent.opacity(0.75))
 
-            HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(timeStr)
-                    .font(.system(size: isCompact ? 42 : 52, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white)
-                    .shadow(color: accent.opacity(0.65), radius: 10, x: 0, y: 0)
-                Text(secStr)
-                    .font(.system(size: isCompact ? 16 : 20, weight: .semibold, design: .monospaced))
-                    .foregroundColor(accent)
-            }
-
-            if let track {
-                HStack(spacing: 6) {
-                    Image(systemName: isPlaying ? "play.fill" : "pause.fill")
-                        .font(.system(size: 8.5, weight: .bold))
-                        .foregroundColor(Color(hex: 0x84CC16))
-                    Text("\(track.title) — \(track.artist)")
-                        .font(.system(size: isCompact ? 10 : 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.76))
-                        .lineLimit(1)
+                HStack(alignment: .lastTextBaseline, spacing: 4) {
+                    Text(timeStr)
+                        .font(.system(size: isCompact ? 42 : 52, weight: .bold, design: .monospaced))
+                        .foregroundColor(.white)
+                        .shadow(color: accent.opacity(0.65), radius: 10, x: 0, y: 0)
+                    Text(secStr)
+                        .font(.system(size: isCompact ? 16 : 20, weight: .semibold, design: .monospaced))
+                        .foregroundColor(accent)
                 }
-                .padding(.horizontal, 16)
+
+                if let track {
+                    HStack(spacing: 6) {
+                        Image(systemName: isPlaying ? "play.fill" : "pause.fill")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(Color(hex: 0x84CC16))
+                        Text("\(track.title) — \(track.artist)")
+                            .font(.system(size: isCompact ? 10 : 11, weight: .medium))
+                            .foregroundColor(.white.opacity(0.76))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 16)
+                }
+
+                Spacer(minLength: 4)
+
+                Text(L10n.t(.screensaverWakeHint, language))
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.36))
+                    .padding(.bottom, 8)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Spacer(minLength: 4)
-
-            Text(L10n.t(.screensaverWakeHint, language))
-                .font(.system(size: 9, weight: .medium, design: .monospaced))
-                .foregroundColor(.white.opacity(0.36))
-                .padding(.bottom, 8)
+            if isHoldLocked {
+                yellowHoldBadge
+                    .padding(.leading, 12)
+                    .padding(.top, 10)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func retroWaveContent(now: Date) -> some View {
@@ -109,10 +131,13 @@ struct WalkmanScreensaverView: View {
             .drawingGroup()
 
             VStack(spacing: 4) {
-                HStack {
+                HStack(spacing: 8) {
                     Text(timeStr)
                         .font(.system(size: isCompact ? 13 : 15, weight: .bold, design: .monospaced))
                         .foregroundColor(.white.opacity(0.85))
+                    if isHoldLocked {
+                        yellowHoldBadge
+                    }
                     Spacer()
                     Image(systemName: isPlaying ? "waveform" : "pause.fill")
                         .font(.system(size: 11, weight: .bold))
