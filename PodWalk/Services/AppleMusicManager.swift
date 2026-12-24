@@ -61,6 +61,8 @@ final class AppleMusicManager: ObservableObject {
     private var pendingSeekDeadline: Date? = nil
     private var wasPlayingBeforeInterruption: Bool = false
     private var interruptionBeganDate: Date? = nil
+    private var sawAudioBusyDuringInterruption: Bool = false
+    private var clearAudioTicksDuringInterruption: Int = 0
     private var lastPlayingTimestamp: Date? = nil
     private var userExplicitlyPaused: Bool = false
     private var pendingInterruptionResumeWorkItem: DispatchWorkItem? = nil
@@ -257,6 +259,8 @@ final class AppleMusicManager: ObservableObject {
         pendingInterruptionResumeWorkItem = nil
         wasPlayingBeforeInterruption = false
         interruptionBeganDate = nil
+        sawAudioBusyDuringInterruption = false
+        clearAudioTicksDuringInterruption = 0
     }
 
     private func markAudioInterruptedIfNeeded() {
@@ -265,6 +269,9 @@ final class AppleMusicManager: ObservableObject {
         pendingKeeperStopWorkItem = nil
         wasPlayingBeforeInterruption = true
         interruptionBeganDate = Date()
+        let session = AVAudioSession.sharedInstance()
+        sawAudioBusyDuringInterruption = session.isOtherAudioPlaying || session.secondaryAudioShouldBeSilencedHint
+        clearAudioTicksDuringInterruption = 0
         if isDemoMode {
             demoSynth.pause()
             isPlaying = false
@@ -337,10 +344,12 @@ final class AppleMusicManager: ObservableObject {
             endInterruptionResumeBackgroundTask()
             return
         }
-        guard !AVAudioSession.sharedInstance().isOtherAudioPlaying else { return }
         let needsResume = isDemoMode ? !isPlaying : (player.playbackState != .playing)
         if needsResume {
-            scheduleResumeAfterInterruption(delay: 0.30, remainingRechecks: 2)
+            // Do NOT bail out early if `isOtherAudioPlaying` is still true at the exact moment
+            // the alarm overlay dismisses; defer into `performResumeAfterInterruption` with rechecks
+            // so alarm fade-out completes cleanly without requiring a second app switch.
+            scheduleResumeAfterInterruption(delay: 0.35, remainingRechecks: 4)
         } else {
             clearPendingInterruptionResume()
             endInterruptionResumeBackgroundTask()
@@ -476,6 +485,35 @@ final class AppleMusicManager: ObservableObject {
         if now.timeIntervalSince(lastTimeSlotCheckDate) >= 30.0 {
             lastTimeSlotCheckDate = now
             refreshMoodTimeSlotIfNeeded(now: now)
+        }
+
+        // Foreground fallback for iOS 26 banner/Dynamic Island alarms that omit `.ended`:
+        // watch `isOtherAudioPlaying` / `secondaryAudioShouldBeSilencedHint` return to false for ~1s.
+        if wasPlayingBeforeInterruption,
+           pendingInterruptionResumeWorkItem == nil,
+           UIApplication.shared.applicationState == .active {
+            if let began = interruptionBeganDate, now.timeIntervalSince(began) > 600 {
+                clearPendingInterruptionResume()
+                endInterruptionResumeBackgroundTask()
+            } else {
+                let session = AVAudioSession.sharedInstance()
+                let audioBusy = session.isOtherAudioPlaying || session.secondaryAudioShouldBeSilencedHint
+                if audioBusy {
+                    sawAudioBusyDuringInterruption = true
+                    clearAudioTicksDuringInterruption = 0
+                } else if sawAudioBusyDuringInterruption {
+                    clearAudioTicksDuringInterruption += 1
+                    if clearAudioTicksDuringInterruption >= 2 {
+                        let needsResume = isDemoMode ? !isPlaying : (player.playbackState != .playing)
+                        if needsResume {
+                            scheduleResumeAfterInterruption(delay: 0.25, remainingRechecks: 3)
+                        } else {
+                            clearPendingInterruptionResume()
+                            endInterruptionResumeBackgroundTask()
+                        }
+                    }
+                }
+            }
         }
 
         if isFastSeeking { return }
