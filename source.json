@@ -31,12 +31,21 @@
           "NSAppleMusicUsageDescription": "PodWalk accesses your Apple Music library to browse and play your songs, albums, artists, and playlists through retro hardware interfaces."
         }
       },
-      "version": "2.0.7",
-      "versionDate": "2026-12-24T12:55:52Z",
-      "versionDescription": "Merge branch 'master' of https://github.com/tkuwill/podwalk-ios",
-      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.7/PodWalk.ipa",
-      "size": 4430860,
+      "version": "2.0.8",
+      "versionDate": "2026-12-24T13:15:25Z",
+      "versionDescription": "v2.0.8: Fix iOS 26 alarm auto-resume race, background keep-alive, and secondary audio hints",
+      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.8/PodWalk.ipa",
+      "size": 4436576,
       "versions": [
+        {
+          "version": "2.0.8",
+          "buildVersion": "35",
+          "date": "2026-12-24T13:15:25Z",
+          "localizedDescription": "v2.0.8: Fix iOS 26 alarm auto-resume race, background keep-alive, and secondary audio hints",
+          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.8/PodWalk.ipa",
+          "size": 4436576,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.0.7",
           "buildVersion": "34",
