@@ -129,10 +129,24 @@ final class AppleMusicManager: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // Automatically re-check permission, overdue sleep timer & MyMood time slot when returning to foreground
+        // Pause 0.5s UI progress polling in background to minimize battery & IPC wakeups while keeping
+        // lightweight event-driven background notifications (MyMood 30-track auto-refill & alarms) alive.
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                if !self.isDemoMode {
+                    self.stopProgressTimer()
+                }
+            }
+            .store(in: &cancellables)
+
+        // Automatically re-check permission, overdue sleep timer, live playback state & MyMood time slot when returning to foreground
         NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
+                self?.startProgressTimer()
+                self?.syncAllFromSystem()
                 self?.refreshAuthorizationStatus()
                 self?.evaluateSleepTimer()
                 self?.refreshMoodTimeSlotIfNeeded()
@@ -143,6 +157,9 @@ final class AppleMusicManager: ObservableObject {
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
+                if self?.progressTimer == nil {
+                    self?.startProgressTimer()
+                }
                 self?.refreshMoodTimeSlotIfNeeded()
                 self?.handleAppDidBecomeActiveAfterInterruption()
             }
@@ -478,6 +495,11 @@ final class AppleMusicManager: ObservableObject {
                 self?.tickProgress()
             }
         }
+    }
+
+    private func stopProgressTimer() {
+        progressTimer?.invalidate()
+        progressTimer = nil
     }
 
     private func tickProgress() {
@@ -1668,6 +1690,12 @@ final class AppleMusicManager: ObservableObject {
             keepAudioSessionAliveWhilePlaying()
             applyPendingSeekIfNeeded()
             return
+        }
+
+        // Stamp exact moment playback leaves `.playing` so `.paused` -> `.began` race protection
+        // stays 100% accurate in background even with `progressTimer` paused for battery savings.
+        if (previousState == .playing || isPlaying) && !userExplicitlyPaused {
+            lastPlayingTimestamp = Date()
         }
 
         if state == .interrupted {
