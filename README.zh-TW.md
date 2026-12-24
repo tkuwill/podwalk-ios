@@ -40,9 +40,9 @@
 
 | 項目 | 支援範圍 |
 | :--- | :--- |
-| **系統版本** | **iOS 16.0 以上**（iOS 16 / 17 / 18+） |
+| **系統版本** | **iOS 16.0 以上**（實機測試通過 **iOS 17**、**iOS 18**、**iOS 26**） |
 | **音樂來源** | **Apple Music 資料庫，以及已同步至 iOS 內建「音樂」App 的本機音樂**（透過 Finder／Apple 裝置／iTunes 匯入）。*不支援 Spotify、YouTube Music、KKBOX 或直接從「檔案」App 匯入音檔。* |
-| **支援機型尺寸** | **4.7 吋（iPhone SE 第 2 / 3 代）**、**5.4 吋（mini）**、**6.1 吋（標準版 / 16e）**、**6.7–6.9 吋（Plus / Pro Max）** |
+| **支援機型尺寸** | **4.7 吋（iPhone SE 第 2 / 3 代）**、**5.4 吋（mini）**、**6.1 吋（標準版 / 16e / 17e）**、**6.7–6.9 吋（Plus / Pro Max）** |
 | **內建 8 國語言** | **繁體中文**、**English**、**日本語**、**한국어**、**Français**、**Deutsch**、**Русский**、**Español** |
 | **不支援機型** | 停留在 iOS 15 以下的舊裝置（如 iOS 12 的 iPhone 6） |
 
@@ -85,7 +85,7 @@
 
 ## 貢獻者
 
-- **[@tkuwill](https://github.com/tkuwill)** — 發起人、復古硬體操作與視覺設計指導、實機測試（iPhone 16e & iPhone SE 第 2 代）
+- **[@tkuwill](https://github.com/tkuwill)** — 發起人、復古硬體操作與視覺設計指導、實機測試（iPhone SE 第 2 代／iPhone 16e／iPhone 17e）
 - **Antigravity** *(Google DeepMind AI Assistant)* — 程式架構、SwiftUI 與音訊引擎實作、8 國語言與 GitHub Actions 自動化編譯發佈
 
 ## 開源授權與商標免責聲明

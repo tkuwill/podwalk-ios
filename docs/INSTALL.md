@@ -70,3 +70,14 @@ By design (inspired by classic portable players), general library sync and **MyM
 
 ### Why don't I see lyrics on some tracks?
 PodWalk reads locally embedded lyrics exposed by iOS (`MPMediaItem.lyrics`). Streaming-only tracks whose lyrics are fetched dynamically inside Apple Music are not accessible to third-party apps due to iOS privacy/API limits.
+
+### Real-Device Compatibility & iOS 26 Clock Alarm Behavior
+PodWalk has been tested on real hardware across multiple iOS versions:
+
+| iOS Version | Tested Device | Built-in Apple Music (Lock-Screen Alarm) | PodWalk Behavior |
+| :--- | :--- | :--- | :--- |
+| **iOS 17** | iPhone SE (2nd Gen) | Auto-resumes after alarm | Auto-resumes normally |
+| **iOS 18** | iPhone 16e | Auto-resumes after alarm | Auto-resumes normally |
+| **iOS 26** | iPhone 17e | **Stays paused after alarm (iOS 26 system bug)** | Stays paused on Lock Screen due to the iOS 26 system bug, but **auto-resumes immediately once you unlock/return to PodWalk** |
+
+On **iOS 26**, the Clock app fails to send the system interruption-ended resume signal after an alarm is dismissed, affecting even Apple's own Music app. Until Apple fixes this in a future iOS 26 update, either unlock back into PodWalk (it will auto-resume immediately) or tap Play on the Lock Screen media widget.
