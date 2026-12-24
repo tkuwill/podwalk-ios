@@ -10,11 +10,11 @@ enum MyMoodTimeSlot: String, CaseIterable {
     static func current(date: Date = Date()) -> MyMoodTimeSlot {
         let hour = Calendar.current.component(.hour, from: date)
         switch hour {
-        case 6..<10: return .morning
-        case 10..<16: return .daytime
-        case 16..<19: return .evening
-        case 19..<23: return .night
-        default: return .midnight
+        case 5..<10: return .morning      // 05:00 - 09:59
+        case 10..<16: return .daytime     // 10:00 - 15:59
+        case 16..<19: return .evening     // 16:00 - 18:59
+        case 19..<24: return .night       // 19:00 - 23:59
+        default: return .midnight         // 00:00 - 04:59
         }
     }
 
