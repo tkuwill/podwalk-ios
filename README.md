@@ -40,7 +40,7 @@ Modern music apps show you too much — algorithmic recommendations, radio feeds
 
 | Requirement | Supported |
 | :--- | :--- |
-| **iOS Version** | **iOS 16.0 or later** (real-device verified on **iOS 17**, **iOS 18**, and **iOS 26**) |
+| **iOS Version** | **iOS 16.0 or later** (real-device verified on **iOS 17**, **iOS 18**, **iOS 26**, and **iOS 27.3.1**) |
 | **Music Source** | **Apple Music library & local music synced to the iOS Music app** (via Finder / Apple Devices / iTunes). *Spotify, YouTube Music, KKBOX, and direct Files-app MP3/FLAC import are not supported.* |
 | **iPhone Screen Sizes** | **4.7" (iPhone SE 2nd/3rd gen)**, **5.4" (mini)**, **6.1" (standard / 16e / 17e)**, and **6.7"–6.9" (Plus / Pro Max)** |
 | **In-App Languages (8)** | **繁體中文**, **English**, **日本語**, **한국어**, **Français**, **Deutsch**, **Русский**, **Español** |

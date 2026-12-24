@@ -71,7 +71,20 @@ By design (inspired by classic portable players), general library sync and **MyM
 ### Why don't I see lyrics on some tracks?
 PodWalk reads locally embedded lyrics exposed by iOS (`MPMediaItem.lyrics`). Streaming-only tracks whose lyrics are fetched dynamically inside Apple Music are not accessible to third-party apps due to iOS privacy/API limits.
 
-### Real-Device Compatibility & iOS 26 Clock Alarm Behavior
+### What is the MyMood Channels time-of-day schedule? Does it auto-switch?
+Starting from `v2.0.10`, **MyMood Channels** follows the exact classic portable-player schedule (based on your device's local clock):
+
+| Time-of-Day Channel | Hours |
+| :--- | :--- |
+| **Morning** | `05:00 – 09:59` |
+| **Daytime** | `10:00 – 15:59` |
+| **Evening** | `16:00 – 18:59` |
+| **Night** | `19:00 – 23:59` |
+| **Midnight** | `00:00 – 04:59` |
+
+Real-device overnight testing (without closing the app) confirmed automatic slot switching (e.g., `22:14` **Night** → `04:57` **Midnight**). After updating to `v2.0.10`, the `00:00` (**Midnight**) and `05:00` (**Morning**) boundaries align precisely with classic hardware.
+
+### Real-Device Compatibility & Clock Alarm Behavior
 PodWalk has been tested on real hardware across multiple iOS versions:
 
 | iOS Version | Tested Device | Built-in Apple Music (Lock-Screen Alarm) | PodWalk Behavior |
@@ -79,5 +92,6 @@ PodWalk has been tested on real hardware across multiple iOS versions:
 | **iOS 17** | iPhone SE (2nd Gen) | Auto-resumes after alarm | Auto-resumes normally |
 | **iOS 18** | iPhone 16e | Auto-resumes after alarm | Auto-resumes normally |
 | **iOS 26** | iPhone 17e | **Stays paused after alarm (iOS 26 system bug)** | Stays paused on Lock Screen due to the iOS 26 system bug, but **auto-resumes immediately once you unlock/return to PodWalk** |
+| **iOS 27.3.1** | iPhone 17e | Auto-resumes after alarm | **Auto-resumes normally** (verified on `v2.0.10` both after switching to Clock and locking, and when locking while PodWalk stays in the foreground) |
 
-On **iOS 26**, the Clock app fails to send the system interruption-ended resume signal after an alarm is dismissed, affecting even Apple's own Music app. Until Apple fixes this in a future iOS 26 update, either unlock back into PodWalk (it will auto-resume immediately) or tap Play on the Lock Screen media widget.
+On **iOS 26**, the Clock app fails to send the system interruption-ended resume signal after an alarm is dismissed, affecting even Apple's own Music app. On **iOS 27.3.1**, Apple fixed this behavior and lock-screen alarm auto-resume works normally again. If you are on iOS 26, either unlock back into PodWalk (it will auto-resume immediately) or tap Play on the Lock Screen media widget.
