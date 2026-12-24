@@ -31,12 +31,21 @@
           "NSAppleMusicUsageDescription": "PodWalk accesses your Apple Music library to browse and play your songs, albums, artists, and playlists through retro hardware interfaces."
         }
       },
-      "version": "2.0.10",
-      "versionDate": "2026-12-24T21:13:31Z",
-      "versionDescription": "v2.0.10: Align MyMood time-of-day channel hours with classic Walkman schedule (05:00 Morning, 00:00 Midnight)",
-      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.10/PodWalk.ipa",
-      "size": 4437907,
+      "version": "2.0.11",
+      "versionDate": "2026-12-24T21:48:22Z",
+      "versionDescription": "v2.0.11: Pause 0.5s progress timer in background to cut IPC wakeups while keeping MyMood auto-refill alive",
+      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.11/PodWalk.ipa",
+      "size": 4438038,
       "versions": [
+        {
+          "version": "2.0.11",
+          "buildVersion": "38",
+          "date": "2026-12-24T21:48:22Z",
+          "localizedDescription": "v2.0.11: Pause 0.5s progress timer in background to cut IPC wakeups while keeping MyMood auto-refill alive",
+          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.11/PodWalk.ipa",
+          "size": 4438038,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.0.10",
           "buildVersion": "37",
