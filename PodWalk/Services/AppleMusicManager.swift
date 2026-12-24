@@ -63,6 +63,7 @@ final class AppleMusicManager: ObservableObject {
     private var interruptionBeganDate: Date? = nil
     private var pendingInterruptionResumeWorkItem: DispatchWorkItem? = nil
     private var lastObservedSystemPlaybackState: MPMusicPlaybackState = .stopped
+    private var lastTimeSlotCheckDate: Date = .distantPast
     private var cancellables = Set<AnyCancellable>()
 
     private struct PreMoodPlaybackSnapshot {
@@ -122,12 +123,13 @@ final class AppleMusicManager: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // Automatically re-check permission & overdue sleep timer when returning to foreground
+        // Automatically re-check permission, overdue sleep timer & MyMood time slot when returning to foreground
         NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.refreshAuthorizationStatus()
                 self?.evaluateSleepTimer()
+                self?.refreshMoodTimeSlotIfNeeded()
             }
             .store(in: &cancellables)
 
@@ -135,7 +137,23 @@ final class AppleMusicManager: ObservableObject {
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
+                self?.refreshMoodTimeSlotIfNeeded()
                 self?.handleAppDidBecomeActiveAfterInterruption()
+            }
+            .store(in: &cancellables)
+
+        // Refresh MyMood time-of-day channel on midnight rollover, manual clock change, or timezone change
+        NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshMoodTimeSlotIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshMoodTimeSlotIfNeeded()
             }
             .store(in: &cancellables)
 
@@ -198,14 +216,9 @@ final class AppleMusicManager: ObservableObject {
                 evaluateSleepTimer()
             }
             guard wasPlayingBeforeInterruption else { return }
-            let rawOptions = (info[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0
-            let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
-            // On iOS 26, Clock Alarms often omit `.shouldResume`; allow resume if no other audio is actively playing.
-            if options.contains(.shouldResume) || !AVAudioSession.sharedInstance().isOtherAudioPlaying {
-                scheduleResumeAfterInterruption(delay: 0.35)
-            } else {
-                clearPendingInterruptionResume()
-            }
+            // On iOS 26, Clock Alarms often omit `.shouldResume` and may briefly report `isOtherAudioPlaying == true`
+            // during audio fade-out. Always wait 0.40s before checking `isOtherAudioPlaying` rather than clearing early.
+            scheduleResumeAfterInterruption(delay: 0.40, allowDeferredRecheck: true)
 
         @unknown default:
             break
@@ -227,26 +240,32 @@ final class AppleMusicManager: ObservableObject {
         }
     }
 
-    private func scheduleResumeAfterInterruption(delay: TimeInterval) {
+    private func scheduleResumeAfterInterruption(delay: TimeInterval, allowDeferredRecheck: Bool = false) {
         pendingInterruptionResumeWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in
             Task { @MainActor [weak self] in
-                self?.performResumeAfterInterruption()
+                self?.performResumeAfterInterruption(allowDeferredRecheck: allowDeferredRecheck)
             }
         }
         pendingInterruptionResumeWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func performResumeAfterInterruption() {
+    private func performResumeAfterInterruption(allowDeferredRecheck: Bool = false) {
         pendingInterruptionResumeWorkItem = nil
         guard wasPlayingBeforeInterruption else { return }
         if let began = interruptionBeganDate, Date().timeIntervalSince(began) > 600 {
             clearPendingInterruptionResume()
             return
         }
-        // Respect other active media apps (e.g. YouTube/Spotify) or another ringing alarm
-        guard !AVAudioSession.sharedInstance().isOtherAudioPlaying else {
+        // Respect other active media apps (e.g. YouTube/Spotify) or another ringing alarm.
+        // If iOS 26 alarm audio is still finishing fade-out at +0.40s, re-check once at +0.75s before giving up.
+        if AVAudioSession.sharedInstance().isOtherAudioPlaying {
+            if allowDeferredRecheck {
+                scheduleResumeAfterInterruption(delay: 0.75, allowDeferredRecheck: false)
+            } else {
+                clearPendingInterruptionResume()
+            }
             return
         }
 
@@ -317,6 +336,12 @@ final class AppleMusicManager: ObservableObject {
     }
 
     private func tickProgress() {
+        let now = Date()
+        if now.timeIntervalSince(lastTimeSlotCheckDate) >= 30.0 {
+            lastTimeSlotCheckDate = now
+            refreshMoodTimeSlotIfNeeded(now: now)
+        }
+
         if isFastSeeking { return }
 
         if isDemoMode {
@@ -564,6 +589,41 @@ final class AppleMusicManager: ObservableObject {
         if moodChannels.isEmpty {
             let source = songs.isEmpty ? DemoCatalog.tracks : songs
             moodChannels = MyMoodEngine.analyze(songs: source)
+            lastTimeSlotCheckDate = Date()
+        } else {
+            refreshMoodTimeSlotIfNeeded()
+        }
+    }
+
+    /// Automatically refreshes ONLY the dynamic time-of-day MyMood channel (slot 0) whenever the local clock
+    /// crosses into a new time slot (Morning / Daytime / Evening / Night / Midnight), without needing to relaunch the app
+    /// and without interrupting currently playing music.
+    func refreshMoodTimeSlotIfNeeded(now: Date = Date()) {
+        lastTimeSlotCheckDate = now
+        let currentSlot = MyMoodTimeSlot.current(date: now)
+        guard !moodChannels.isEmpty, moodChannels[0].timeSlot != currentSlot else { return }
+
+        let allAvailable = songs.isEmpty ? DemoCatalog.tracks : songs
+        let pool: [PodTrack]
+        if !analyzedMoodSongIDs.isEmpty {
+            let analyzedOnly = allAvailable.filter { analyzedMoodSongIDs.contains($0.id) }
+            pool = analyzedOnly.isEmpty ? allAvailable : analyzedOnly
+        } else {
+            pool = allAvailable
+        }
+
+        let updatedTimeChannel = MyMoodEngine.buildTimeOfDayChannel(songs: pool, timeSlot: currentSlot)
+        var updatedChannels = moodChannels
+        updatedChannels[0] = updatedTimeChannel
+        moodChannels = updatedChannels
+
+        // Preserve any currently playing time-of-day track seamlessly without interrupting playback;
+        // reset preview/recent pool when not actively playing slot 0 so switching into it plays fresh tracks for the new slot.
+        if activeMoodChannelKind != .timeOfDay {
+            moodRecentTrackIDs[.timeOfDay] = nil
+            moodPreviewTracks[.timeOfDay] = updatedTimeChannel.tracks.first
+        } else {
+            moodRecentTrackIDs[.timeOfDay] = currentTrack.map { Set([$0.id]) }
         }
     }
 
@@ -1394,6 +1454,7 @@ final class AppleMusicManager: ObservableObject {
             currentQueueIndex = 0
         }
         refillMoodChannelQueueIfNeeded()
+        refreshMoodTimeSlotIfNeeded()
     }
 
     private func syncPlaybackStateFromSystem() {

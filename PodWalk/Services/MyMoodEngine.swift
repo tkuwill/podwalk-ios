@@ -74,49 +74,77 @@ struct MyMoodChannel: Identifiable {
 
 /// Metadata-based mood & time-of-day music channel analyzer for Apple Music & Demo libraries.
 enum MyMoodEngine {
+    private struct PreparedTrack {
+        let track: PodTrack
+        let genre: String
+        let text: String
+        let hash: UInt64
+    }
+
     static func analyze(songs: [PodTrack], now: Date = Date()) -> [MyMoodChannel] {
         let slot = MyMoodTimeSlot.current(date: now)
         guard !songs.isEmpty else {
             return MyMoodChannelKind.allCases.map { MyMoodChannel(kind: $0, timeSlot: slot, tracks: []) }
         }
 
-        // Precompute normalized lowercase text per track for ultra-fast scanning
-        let prepared: [(track: PodTrack, genre: String, text: String, hash: UInt64)] = songs.map { track in
+        let prepared = prepareTracks(songs)
+        return MyMoodChannelKind.allCases.map { kind in
+            buildChannel(kind: kind, timeSlot: slot, songs: songs, prepared: prepared)
+        }
+    }
+
+    /// Ultra-fast recomputation of ONLY the dynamic time-of-day channel (slot 0) when crossing a time boundary
+    /// (e.g. Morning -> Daytime -> Evening -> Night -> Midnight) without re-analyzing the other 9 channels.
+    static func buildTimeOfDayChannel(songs: [PodTrack], timeSlot: MyMoodTimeSlot) -> MyMoodChannel {
+        guard !songs.isEmpty else {
+            return MyMoodChannel(kind: .timeOfDay, timeSlot: timeSlot, tracks: [])
+        }
+        let prepared = prepareTracks(songs)
+        return buildChannel(kind: .timeOfDay, timeSlot: timeSlot, songs: songs, prepared: prepared)
+    }
+
+    private static func prepareTracks(_ songs: [PodTrack]) -> [PreparedTrack] {
+        songs.map { track in
             let g = track.genre.lowercased()
             let t = "\(track.title) \(track.artist) \(track.album)".lowercased()
             let h = stableHash(track.id)
-            return (track, g, t, h)
+            return PreparedTrack(track: track, genre: g, text: t, hash: h)
+        }
+    }
+
+    private static func buildChannel(
+        kind: MyMoodChannelKind,
+        timeSlot: MyMoodTimeSlot,
+        songs: [PodTrack],
+        prepared: [PreparedTrack]
+    ) -> MyMoodChannel {
+        if kind == .allShuffle {
+            return MyMoodChannel(kind: .allShuffle, timeSlot: timeSlot, tracks: songs.shuffled())
         }
 
-        return MyMoodChannelKind.allCases.map { kind in
-            if kind == .allShuffle {
-                return MyMoodChannel(kind: .allShuffle, timeSlot: slot, tracks: songs.shuffled())
-            }
+        let targetMin = min(songs.count, max(12, songs.count / 14))
+        let targetMax = min(songs.count, max(35, songs.count / 5))
 
-            let targetMin = min(songs.count, max(12, songs.count / 14))
-            let targetMax = min(songs.count, max(35, songs.count / 5))
-
-            var scored: [(track: PodTrack, score: Int, tie: UInt64)] = prepared.map { item in
-                let s = scoreTrack(item.track, genre: item.genre, text: item.text, kind: kind, timeSlot: slot, hash: item.hash)
-                let tie = item.hash ^ UInt64((kind.rawValue + 1) * 2654435761)
-                return (item.track, s, tie)
-            }
-
-            scored.sort {
-                if $0.score != $1.score { return $0.score > $1.score }
-                return $0.tie < $1.tie
-            }
-
-            let strongMatches = scored.filter { $0.score >= 3 }
-            let picked: [PodTrack]
-            if strongMatches.count >= targetMin {
-                picked = Array(strongMatches.prefix(targetMax)).map { $0.track }
-            } else {
-                picked = Array(scored.prefix(targetMin)).map { $0.track }
-            }
-
-            return MyMoodChannel(kind: kind, timeSlot: slot, tracks: picked)
+        var scored: [(track: PodTrack, score: Int, tie: UInt64)] = prepared.map { item in
+            let s = scoreTrack(item.track, genre: item.genre, text: item.text, kind: kind, timeSlot: timeSlot, hash: item.hash)
+            let tie = item.hash ^ UInt64((kind.rawValue + 1) * 2654435761)
+            return (item.track, s, tie)
         }
+
+        scored.sort {
+            if $0.score != $1.score { return $0.score > $1.score }
+            return $0.tie < $1.tie
+        }
+
+        let strongMatches = scored.filter { $0.score >= 3 }
+        let picked: [PodTrack]
+        if strongMatches.count >= targetMin {
+            picked = Array(strongMatches.prefix(targetMax)).map { $0.track }
+        } else {
+            picked = Array(scored.prefix(targetMin)).map { $0.track }
+        }
+
+        return MyMoodChannel(kind: kind, timeSlot: timeSlot, tracks: picked)
     }
 
     private static func scoreTrack(
