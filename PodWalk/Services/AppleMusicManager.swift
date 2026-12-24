@@ -61,7 +61,11 @@ final class AppleMusicManager: ObservableObject {
     private var pendingSeekDeadline: Date? = nil
     private var wasPlayingBeforeInterruption: Bool = false
     private var interruptionBeganDate: Date? = nil
+    private var lastPlayingTimestamp: Date? = nil
+    private var userExplicitlyPaused: Bool = false
     private var pendingInterruptionResumeWorkItem: DispatchWorkItem? = nil
+    private var pendingKeeperStopWorkItem: DispatchWorkItem? = nil
+    private var interruptionResumeBgTask: UIBackgroundTaskIdentifier = .invalid
     private var lastObservedSystemPlaybackState: MPMusicPlaybackState = .stopped
     private var lastTimeSlotCheckDate: Date = .distantPast
     private var cancellables = Set<AnyCancellable>()
@@ -165,6 +169,14 @@ final class AppleMusicManager: ObservableObject {
             }
             .store(in: &cancellables)
 
+        // Apps using `.mixWithOthers` receive silenceSecondaryAudioHintNotification when system alarms/timers start & end
+        NotificationCenter.default.publisher(for: AVAudioSession.silenceSecondaryAudioHintNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                self?.handleSecondaryAudioHint(notification)
+            }
+            .store(in: &cancellables)
+
         // Never auto-resume onto speaker if headphones/Bluetooth were unplugged
         NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
             .receive(on: DispatchQueue.main)
@@ -174,9 +186,70 @@ final class AppleMusicManager: ObservableObject {
                       let rawReason = info[AVAudioSessionRouteChangeReasonKey] as? UInt,
                       let reason = AVAudioSession.RouteChangeReason(rawValue: rawReason),
                       reason == .oldDeviceUnavailable else { return }
+                self.userExplicitlyPaused = true
                 self.clearPendingInterruptionResume()
+                self.endInterruptionResumeBackgroundTask()
+                self.stopBackgroundKeeperImmediatelyIfNoSleepTimer()
             }
             .store(in: &cancellables)
+    }
+
+    private func keepAudioSessionAliveWhilePlaying() {
+        pendingKeeperStopWorkItem?.cancel()
+        pendingKeeperStopWorkItem = nil
+        if !isDemoMode {
+            backgroundSleepKeeper.start()
+        }
+    }
+
+    private func scheduleBackgroundKeeperStopIfIdle(delay: TimeInterval = 3.0) {
+        pendingKeeperStopWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.pendingKeeperStopWorkItem = nil
+                guard !self.isPlaying,
+                      !self.wasPlayingBeforeInterruption,
+                      self.sleepTimerEndDate == nil else { return }
+                self.backgroundSleepKeeper.stop()
+            }
+        }
+        pendingKeeperStopWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func stopBackgroundKeeperImmediatelyIfNoSleepTimer() {
+        pendingKeeperStopWorkItem?.cancel()
+        pendingKeeperStopWorkItem = nil
+        if sleepTimerEndDate == nil {
+            backgroundSleepKeeper.stop()
+        }
+    }
+
+    private func beginInterruptionResumeBackgroundTask() {
+        endInterruptionResumeBackgroundTask()
+        interruptionResumeBgTask = UIApplication.shared.beginBackgroundTask(withName: "PodWalkAlarmResume") { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.endInterruptionResumeBackgroundTask()
+            }
+        }
+    }
+
+    private func endInterruptionResumeBackgroundTask() {
+        guard interruptionResumeBgTask != .invalid else { return }
+        let taskID = interruptionResumeBgTask
+        interruptionResumeBgTask = .invalid
+        UIApplication.shared.endBackgroundTask(taskID)
+    }
+
+    private var wasRecentlyPlayingBeforeSystemPause: Bool {
+        if isPlaying || (!isDemoMode && player.playbackState == .playing) {
+            return true
+        }
+        guard !userExplicitlyPaused, let lastPlay = lastPlayingTimestamp else {
+            return false
+        }
+        return Date().timeIntervalSince(lastPlay) < 2.5
     }
 
     private func clearPendingInterruptionResume() {
@@ -184,6 +257,40 @@ final class AppleMusicManager: ObservableObject {
         pendingInterruptionResumeWorkItem = nil
         wasPlayingBeforeInterruption = false
         interruptionBeganDate = nil
+    }
+
+    private func markAudioInterruptedIfNeeded() {
+        guard wasRecentlyPlayingBeforeSystemPause else { return }
+        pendingKeeperStopWorkItem?.cancel()
+        pendingKeeperStopWorkItem = nil
+        wasPlayingBeforeInterruption = true
+        interruptionBeganDate = Date()
+        if isDemoMode {
+            demoSynth.pause()
+            isPlaying = false
+        }
+    }
+
+    private func handleSecondaryAudioHint(_ notification: Notification) {
+        guard let info = notification.userInfo,
+              let rawType = info[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt,
+              let type = AVAudioSession.SilenceSecondaryAudioHintType(rawValue: rawType) else { return }
+
+        switch type {
+        case .begin:
+            markAudioInterruptedIfNeeded()
+        case .end:
+            configureAudioSession()
+            if wasPlayingBeforeInterruption {
+                beginInterruptionResumeBackgroundTask()
+                if !isDemoMode {
+                    backgroundSleepKeeper.ensurePlayingIfNeeded()
+                }
+                scheduleResumeAfterInterruption(delay: 0.35, remainingRechecks: 3)
+            }
+        @unknown default:
+            break
+        }
     }
 
     private func handleAudioSessionInterruption(_ notification: Notification) {
@@ -199,15 +306,7 @@ final class AppleMusicManager: ObservableObject {
                     return
                 }
             }
-            let currentlyPlaying = isPlaying || (!isDemoMode && player.playbackState == .playing)
-            if currentlyPlaying {
-                wasPlayingBeforeInterruption = true
-                interruptionBeganDate = Date()
-                if isDemoMode {
-                    demoSynth.pause()
-                    isPlaying = false
-                }
-            }
+            markAudioInterruptedIfNeeded()
 
         case .ended:
             configureAudioSession()
@@ -216,9 +315,15 @@ final class AppleMusicManager: ObservableObject {
                 evaluateSleepTimer()
             }
             guard wasPlayingBeforeInterruption else { return }
+            // Keep app process awake synchronously inside `.ended` so iOS does not re-suspend
+            // on the Lock Screen before the delayed resume & retries fire.
+            beginInterruptionResumeBackgroundTask()
+            if !isDemoMode {
+                backgroundSleepKeeper.ensurePlayingIfNeeded()
+            }
             // On iOS 26, Clock Alarms often omit `.shouldResume` and may briefly report `isOtherAudioPlaying == true`
-            // during audio fade-out. Always wait 0.40s before checking `isOtherAudioPlaying` rather than clearing early.
-            scheduleResumeAfterInterruption(delay: 0.40, allowDeferredRecheck: true)
+            // during audio fade-out. Wait 0.35s and allow up to 3 deferred rechecks before giving up.
+            scheduleResumeAfterInterruption(delay: 0.35, remainingRechecks: 3)
 
         @unknown default:
             break
@@ -229,58 +334,75 @@ final class AppleMusicManager: ObservableObject {
         guard wasPlayingBeforeInterruption else { return }
         if let began = interruptionBeganDate, Date().timeIntervalSince(began) > 600 {
             clearPendingInterruptionResume()
+            endInterruptionResumeBackgroundTask()
             return
         }
         guard !AVAudioSession.sharedInstance().isOtherAudioPlaying else { return }
         let needsResume = isDemoMode ? !isPlaying : (player.playbackState != .playing)
         if needsResume {
-            scheduleResumeAfterInterruption(delay: 0.30)
+            scheduleResumeAfterInterruption(delay: 0.30, remainingRechecks: 2)
         } else {
             clearPendingInterruptionResume()
+            endInterruptionResumeBackgroundTask()
         }
     }
 
-    private func scheduleResumeAfterInterruption(delay: TimeInterval, allowDeferredRecheck: Bool = false) {
+    private func scheduleResumeAfterInterruption(delay: TimeInterval, remainingRechecks: Int = 0) {
         pendingInterruptionResumeWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in
             Task { @MainActor [weak self] in
-                self?.performResumeAfterInterruption(allowDeferredRecheck: allowDeferredRecheck)
+                self?.performResumeAfterInterruption(remainingRechecks: remainingRechecks)
             }
         }
         pendingInterruptionResumeWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func performResumeAfterInterruption(allowDeferredRecheck: Bool = false) {
+    private func performResumeAfterInterruption(remainingRechecks: Int = 0) {
         pendingInterruptionResumeWorkItem = nil
-        guard wasPlayingBeforeInterruption else { return }
+        guard wasPlayingBeforeInterruption else {
+            endInterruptionResumeBackgroundTask()
+            return
+        }
         if let began = interruptionBeganDate, Date().timeIntervalSince(began) > 600 {
             clearPendingInterruptionResume()
+            endInterruptionResumeBackgroundTask()
             return
         }
         // Respect other active media apps (e.g. YouTube/Spotify) or another ringing alarm.
-        // If iOS 26 alarm audio is still finishing fade-out at +0.40s, re-check once at +0.75s before giving up.
+        // If iOS 26 alarm audio is still finishing fade-out, re-check up to 3 times before giving up.
         if AVAudioSession.sharedInstance().isOtherAudioPlaying {
-            if allowDeferredRecheck {
-                scheduleResumeAfterInterruption(delay: 0.75, allowDeferredRecheck: false)
+            if remainingRechecks > 0 {
+                scheduleResumeAfterInterruption(delay: 0.65, remainingRechecks: remainingRechecks - 1)
             } else {
                 clearPendingInterruptionResume()
+                endInterruptionResumeBackgroundTask()
+                scheduleBackgroundKeeperStopIfIdle(delay: 1.5)
             }
             return
         }
 
         clearPendingInterruptionResume()
         configureAudioSession()
+        userExplicitlyPaused = false
+        lastPlayingTimestamp = Date()
 
         if isDemoMode {
-            guard let track = currentTrack else { return }
+            guard let track = currentTrack else {
+                endInterruptionResumeBackgroundTask()
+                return
+            }
             demoSynth.play(trackIndex: demoSeed(for: track, fallback: demoIndex), atTime: currentTime)
             isPlaying = true
+            endInterruptionResumeBackgroundTask()
             return
         }
 
+        keepAudioSessionAliveWhilePlaying()
+
         if player.playbackState == .playing {
             isPlaying = true
+            endInterruptionResumeBackgroundTask()
             return
         }
 
@@ -302,6 +424,7 @@ final class AppleMusicManager: ObservableObject {
             } else {
                 self.isTransitioningPlayback = false
                 self.isPlaying = true
+                self.endInterruptionResumeBackgroundTask()
             }
         }
 
@@ -316,13 +439,26 @@ final class AppleMusicManager: ObservableObject {
             } else {
                 self.isTransitioningPlayback = false
                 self.isPlaying = true
+                self.endInterruptionResumeBackgroundTask()
             }
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.60) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.75) { [weak self] in
+            guard let self,
+                  self.playbackGeneration == expectedGen,
+                  !self.isDemoMode,
+                  !AVAudioSession.sharedInstance().isOtherAudioPlaying else { return }
+            if self.player.playbackState != .playing {
+                self.configureAudioSession()
+                self.player.play()
+            }
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.30) { [weak self] in
             guard let self, self.playbackGeneration == expectedGen, !self.isDemoMode else { return }
             self.isTransitioningPlayback = false
             self.syncPlaybackStateFromSystem()
+            self.endInterruptionResumeBackgroundTask()
         }
     }
 
@@ -362,6 +498,8 @@ final class AppleMusicManager: ObservableObject {
         if pendingMoodPlayWorkItem != nil { return }
 
         if player.playbackState == .playing {
+            lastPlayingTimestamp = now
+            userExplicitlyPaused = false
             if isTransitioningPlayback {
                 isTransitioningPlayback = false
                 isPlaying = true
@@ -680,7 +818,10 @@ final class AppleMusicManager: ObservableObject {
         pendingMoodPlayWorkItem?.cancel()
         pendingMoodPlayWorkItem = nil
         clearPendingSeek()
+        userExplicitlyPaused = true
         clearPendingInterruptionResume()
+        endInterruptionResumeBackgroundTask()
+        stopBackgroundKeeperImmediatelyIfNoSleepTimer()
         playbackGeneration += 1
         isTransitioningPlayback = false
         if hadPendingMoodSwitch {
@@ -1056,6 +1197,9 @@ final class AppleMusicManager: ObservableObject {
         duration = tracks[safeIndex].duration
         currentTime = clampedStart
         isPlaying = true
+        userExplicitlyPaused = false
+        lastPlayingTimestamp = Date()
+        keepAudioSessionAliveWhilePlaying()
         currentQueueCount = mediaItems.count
         currentQueueIndex = safeIndex
 
@@ -1143,6 +1287,8 @@ final class AppleMusicManager: ObservableObject {
         } else {
             playbackGeneration += 1
             isTransitioningPlayback = false
+            userExplicitlyPaused = false
+            lastPlayingTimestamp = Date()
             if shouldRestartFromBeginning {
                 shouldRestartFromBeginning = false
                 currentTime = 0
@@ -1150,6 +1296,7 @@ final class AppleMusicManager: ObservableObject {
                 player.play()
                 player.currentPlaybackTime = 0
                 isPlaying = true
+                keepAudioSessionAliveWhilePlaying()
                 // Guard against Apple Music daemon restoring a stale timestamp right after play() starts
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
                     guard let self, self.isPlaying, !self.isDemoMode else { return }
@@ -1161,6 +1308,7 @@ final class AppleMusicManager: ObservableObject {
             } else {
                 player.play()
                 isPlaying = true
+                keepAudioSessionAliveWhilePlaying()
             }
         }
     }
@@ -1169,7 +1317,10 @@ final class AppleMusicManager: ObservableObject {
         pendingMoodPlayWorkItem?.cancel()
         pendingMoodPlayWorkItem = nil
         clearPendingSeek()
+        userExplicitlyPaused = true
         clearPendingInterruptionResume()
+        endInterruptionResumeBackgroundTask()
+        stopBackgroundKeeperImmediatelyIfNoSleepTimer()
         playbackGeneration += 1
         isTransitioningPlayback = false
         shouldRestartFromBeginning = true
@@ -1330,7 +1481,9 @@ final class AppleMusicManager: ObservableObject {
         sleepTimerMinutes = minutes
 
         guard let minutes, minutes > 0 else {
-            backgroundSleepKeeper.stop()
+            if !isPlaying && !wasPlayingBeforeInterruption {
+                backgroundSleepKeeper.stop()
+            }
             return
         }
 
@@ -1368,7 +1521,11 @@ final class AppleMusicManager: ObservableObject {
     }
 
     private func triggerSleepTimerExpiration() {
+        userExplicitlyPaused = true
         clearPendingInterruptionResume()
+        endInterruptionResumeBackgroundTask()
+        pendingKeeperStopWorkItem?.cancel()
+        pendingKeeperStopWorkItem = nil
         sleepCheckTimer?.cancel()
         sleepCheckTimer = nil
         sleepTimerEndDate = nil
@@ -1466,25 +1623,31 @@ final class AppleMusicManager: ObservableObject {
         if state == .playing {
             isTransitioningPlayback = false
             isPlaying = true
+            userExplicitlyPaused = false
+            lastPlayingTimestamp = Date()
             clearPendingInterruptionResume()
+            endInterruptionResumeBackgroundTask()
+            keepAudioSessionAliveWhilePlaying()
             applyPendingSeekIfNeeded()
             return
         }
 
         if state == .interrupted {
-            if isPlaying || previousState == .playing {
-                wasPlayingBeforeInterruption = true
-                interruptionBeganDate = Date()
-            }
+            markAudioInterruptedIfNeeded()
             isPlaying = false
             return
         }
 
         if previousState == .interrupted && wasPlayingBeforeInterruption {
-            scheduleResumeAfterInterruption(delay: 0.45)
+            beginInterruptionResumeBackgroundTask()
+            backgroundSleepKeeper.ensurePlayingIfNeeded()
+            scheduleResumeAfterInterruption(delay: 0.40, remainingRechecks: 3)
         }
 
         guard !isTransitioningPlayback && pendingMoodPlayWorkItem == nil else { return }
         isPlaying = false
+        if !wasPlayingBeforeInterruption {
+            scheduleBackgroundKeeperStopIfIdle(delay: 3.0)
+        }
     }
 }
