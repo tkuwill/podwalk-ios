@@ -46,6 +46,9 @@ Modern music apps show you too much — algorithmic recommendations, radio feeds
 | **In-App Languages (8)** | **繁體中文**, **English**, **日本語**, **한국어**, **Français**, **Deutsch**, **Русский**, **Español** |
 | **Unsupported Devices** | Legacy devices stuck on iOS 15 or older (e.g., iPhone 6 on iOS 12) |
 
+> [!WARNING]
+> **Known Limitation — MyMood Channels Accuracy**: Because iOS and Apple Music DRM block access to raw audio waveforms (and most streaming tracks omit BPM metadata), **MyMood Channels** currently classifies songs using 100% automatic metadata heuristics (`genre`, `duration`, `bpm` when available, and keywords). **Some tracks may land in noticeably unexpected channels** while rules are tuned from real-world listening — see the [FAQ](docs/INSTALL.md#why-do-some-songs-appear-in-unexpected-mymood-channels) for details.
+
 ---
 
 ## Three Retro Modes (One-Tap Top Switcher)
@@ -62,7 +65,7 @@ Modern music apps show you too much — algorithmic recommendations, radio feeds
 
 ### 3. Digital PW-463
 - Pure non-touchscreen glossy display driven 100% by hardware controls:
-  - **MyMood Channels**: 10-channel time-of-day & mood radio with seamless looping strip, mode-switch lock while inside channels, exact pre-mood track/timestamp resume on exit, and manual **`OPTION → Update Channels`** analysis with unanalyzed new-song detection.
+  - **MyMood Channels**: 10-channel time-of-day & mood radio with seamless looping strip, mode-switch lock while inside channels, exact pre-mood track/timestamp resume on exit, and manual **`OPTION → Update Channels`** analysis with unanalyzed new-song detection. *(See accuracy warning above.)*
   - **Dual-Style `▲`/`▼` Cover Scroll**: **3D Tilted Conveyor Belt** or **Card Cascade**, **Unique Albums** (`BACK → Album Tracks`) or **Songs**, and optional track info text.
   - **Hardware Lists & Alphabet Index**: Top `◀ A · B · C · etc. ▶` quick-jump bar, deterministic viewport (keeps exact row on `BACK`), wrap-around navigation, and green Now Playing badge across all lists (playing & paused).
   - **Extras**: **Retro Clock / Classic Wave screensaver**, **embedded lyrics viewer** (`MPMediaItem.lyrics`), **physical `HOLD` switch** with blinking status badge, **background/lock-screen sleep timer**, **12-band spectrum visualizer**, and 3 anodized colors (**Deep Blue**, **Obsidian Black**, **Crimson Red**).
