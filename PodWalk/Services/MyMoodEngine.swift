@@ -76,11 +76,13 @@ struct MyMoodChannel: Identifiable {
     }
 }
 
-/// Metadata-based mood & time-of-day music channel analyzer (v2.1.1).
-/// Strictly isolates keyword matching to sanitized track titles (excluding artist & album contamination),
-/// strips movie/drama promotional brackets while extracting arrangement & OST hints, enforces English
-/// word-boundary matching, applies cross-mood conflict & sad/heartbreak penalties, and uses per-channel
-/// relative dominance with calibrated waterlevels (zero forced padding for Extreme).
+/// Metadata-based mood & time-of-day music channel analyzer (v2.1.2).
+/// Calibrated against 1,300+ real Apple Music library tracks (zh-TW / EN / JP):
+/// - Strict title isolation (excludes artist & album mood/city leakage)
+/// - Pure-format album whitelist ONLY (ballad / acoustic / unplugged / piano / bossa / lullaby)
+/// - Promo/drama/subtitle bracket sanitization + English whole-word tokenization
+/// - Localized Apple Music genre coverage (動畫, アニメ, 日本流行樂, Tai-Pop, 台灣流行樂, 斯卡, 鄉村, etc.)
+/// - Exclamation-mark high-energy signal, House-remix override over Piano, and calibrated waterlevels.
 enum MyMoodEngine {
     private struct PreparedTrack {
         let track: PodTrack
@@ -93,13 +95,17 @@ enum MyMoodEngine {
         let hasBalladTag: Bool
         let hasSoftArrangementTag: Bool
         let hasInstrumentalTag: Bool
+        let isKaraokeOrOffVocal: Bool
         let hasChillRemixTag: Bool
         let hasClubRemixTag: Bool
         let hasDramaOrMovieTieIn: Bool
         let isSadTitle: Bool
         let isLullabyTitle: Bool
+        let hasExclamation: Bool
+        let isShortSkit: Bool
         let isHeavyGenre: Bool
         let isSoftRockGenre: Bool
+        let isFastPopRockGenre: Bool
         let isEnergeticRockGenre: Bool
         let isSkaGenre: Bool
         let isAcousticOrFolkGenre: Bool
@@ -107,9 +113,11 @@ enum MyMoodEngine {
         let isHighEnergyElectronicGenre: Bool
         let isHipHopOrRapGenre: Bool
         let isAnimeGenre: Bool
+        let isJPopGenre: Bool
         let isVocalPopGenre: Bool
         let isCantoOrMandoGenre: Bool
         let isSoundtrackGenre: Bool
+        let isSoulGenre: Bool
     }
 
     // MARK: - Public Entry Points
@@ -151,7 +159,7 @@ enum MyMoodEngine {
         )
     }
 
-    // MARK: - Title Sanitization & Feature Extraction (P0 Field Isolation)
+    // MARK: - Title Sanitization & Feature Extraction
 
     private static let bracketRegex: NSRegularExpression? = try? NSRegularExpression(
         pattern: #"\([^()]*\)|（[^（）]*）|\[[^\[\]]*\]|【[^【】]*】"#,
@@ -168,7 +176,8 @@ enum MyMoodEngine {
         "電影", "电影", "劇集", "剧集", "電視", "电视", "劇", "剧",
         "ost", "remaster", "feat", "ft.", "tv size", "tv-size", "movie", "drama",
         "version", "ver.", "live", "single", "deluxe", "bonus", "edition", "from ",
-        "國", "粵", "国", "粤", "廣東", "國語", "粵語", "日文", "中文", "原聲", "原声"
+        "國", "粵", "国", "粤", "廣東", "國語", "粵語", "日文", "中文", "原聲", "原声",
+        "官方歌詞", "中文字幕", "字幕", "project diva", "full spec"
     ]
 
     private static let dramaTieInIndicators: [String] = [
@@ -199,10 +208,12 @@ enum MyMoodEngine {
         songs.map { track in
             let rawTitleLower = track.title.lowercased()
             let rawTitleWords = tokenizeASCIIWords(rawTitleLower)
+            let albumLower = track.album.lowercased()
+            let albumWords = tokenizeASCIIWords(albumLower)
             let genreLower = track.genre.lowercased()
             let genreWords = tokenizeASCIIWords(genreLower)
 
-            // 1. Inspect bracketed segments for arrangement tags & drama/movie tie-in hints BEFORE stripping
+            // 1. Inspect bracketed segments for drama/movie tie-in hints BEFORE stripping
             let nsTitle = track.title as NSString
             let fullRange = NSRange(location: 0, length: nsTitle.length)
             let bracketMatches = bracketRegex?.matches(in: track.title, options: [], range: fullRange) ?? []
@@ -245,49 +256,66 @@ enum MyMoodEngine {
                 .lowercased()
             let titleWords = tokenizeASCIIWords(cleanTitle)
 
-            // 2. Whitelisted arrangement tags (checked on full raw title so "-Yui Ballade" & "(Re-echoed...)" are caught)
-            let hasBalladTag = !rawTitleWords.isDisjoint(with: ["ballad", "ballade"])
-                || matchesAnySubstring(rawTitleLower, ["抒情版", "慢板"])
+            // 2. Pure-format album whitelist ONLY (strictly format words; never mood/city/artist keywords!)
+            let albumHasBalladFormat = !albumWords.isDisjoint(with: ["ballad", "ballade", "ballads"])
+            let albumHasSoftFormat = !albumWords.isDisjoint(with: ["acoustic", "unplugged", "piano", "bossa", "lullaby"])
 
-            let hasSoftArrangementTag = !rawTitleWords.isDisjoint(with: [
-                "acoustic", "unplugged", "piano", "strings", "lullaby", "bossa", "orchestra"
-            ]) || matchesAnySubstring(rawTitleLower, [
-                "不插電", "不插电", "鋼琴", "钢琴", "木吉他", "純鋼琴", "オルゴール", "ピアノ", "アコースティック"
-            ])
-
-            let hasInstrumentalTag = !rawTitleWords.isDisjoint(with: ["instrumental", "inst"])
-                || matchesAnySubstring(rawTitleLower, ["off vocal", "純音樂", "纯音乐", "配樂", "配乐"])
-
+            // 3. Remix tags (checked before soft arrangement so "Piano House Remix" stays Dance!)
             let hasChillRemixTag = matchesAnySubstring(rawTitleLower, [
                 "re-echoed", "lo-fi", "lofi", "chillout", "chill mix", "downtempo",
                 "ambient mix", "bossa mix", "dub mix", "lounge mix", "acoustic mix"
             ])
 
             let hasClubRemixTag = matchesAnySubstring(rawTitleLower, [
-                "club mix", "dance mix", "edm", "eurobeat", "hardcore",
-                "trance mix", "house mix", "dj mix", "extended mix", "club remix"
-            ]) || (rawTitleWords.contains("remix") && !hasChillRemixTag && !hasSoftArrangementTag && !hasBalladTag)
+                "club mix", "dance mix", "house remix", "piano house", "edm", "eurobeat", "hardcore",
+                "trance mix", "house mix", "dj mix", "extended mix", "club remix", "re-edit"
+            ]) || (rawTitleWords.contains("remix") && !hasChillRemixTag)
 
-            // 3. Sad / heartbreak & lullaby detection strictly on cleanTitle
+            let hasBalladTag = (!rawTitleWords.isDisjoint(with: ["ballad", "ballade"])
+                || matchesAnySubstring(rawTitleLower, ["抒情版", "慢板"])
+                || albumHasBalladFormat) && !hasClubRemixTag
+
+            let hasSoftArrangementTag = (!rawTitleWords.isDisjoint(with: [
+                "acoustic", "unplugged", "piano", "strings", "lullaby", "bossa", "orchestra"
+            ]) || matchesAnySubstring(rawTitleLower, [
+                "不插電", "不插电", "鋼琴", "钢琴", "木吉他", "純鋼琴", "オルゴール", "ピアノ", "アコースティック"
+            ]) || albumHasSoftFormat) && !hasClubRemixTag
+
+            let isKaraokeOrOffVocal = matchesAnySubstring(rawTitleLower, ["off vocal", "karaoke"])
+                || rawTitleWords.contains("ktv")
+
+            let hasInstrumentalTag = !rawTitleWords.isDisjoint(with: ["instrumental", "inst"])
+                || isKaraokeOrOffVocal
+                || matchesAnySubstring(rawTitleLower, ["純音樂", "纯音乐", "配樂", "配乐"])
+
+            // 4. Title signals (strictly on cleanTitle)
             let isSadTitle = matchesAnySubstring(cleanTitle, sadCJKKeywords)
                 || !titleWords.isDisjoint(with: sadEnglishWords)
 
             let isLullabyTitle = !titleWords.isDisjoint(with: ["twinkle", "lullaby", "berceuse", "slumber"])
                 || matchesAnySubstring(cleanTitle, ["搖籃曲", "摇篮曲", "催眠曲", "子守唄", "小星星"])
 
-            // 4. Genre classification flags (strict separation of Soft Rock, Hip-Hop, New Age, and Heavy subgenres)
+            let hasExclamation = cleanTitle.contains("!") || cleanTitle.contains("！")
+            let isShortSkit = track.duration > 0 && track.duration < 60
+
+            // 5. Localized Apple Music genre flags (EN + zh-TW + zh-CN + JP)
             let isHeavyGenre = matchesAnySubstring(genreLower, [
                 "metal", "hard rock", "punk", "pop-punk", "pop punk", "post-hardcore",
                 "nu-metal", "heavy", "industrial", "grunge", "screamo", "hardcore", "dubstep",
-                "重金屬", "重金属", "龐克", "朋克", "硬搖滾", "硬摇滚"
+                "重金屬", "重金属", "龐克", "朋克", "硬搖滾", "硬摇滚", "硬式搖滾"
             ])
 
             let isSoftRockGenre = matchesAnySubstring(genreLower, [
                 "soft rock", "folk rock", "adult contemporary", "輕搖滾", "轻摇滚"
             ])
 
+            let isFastPopRockGenre = matchesAnySubstring(genreLower, [
+                "rock / pop", "pop rock", "chinese rock"
+            ]) && track.duration > 0 && track.duration <= 195
+
             let isEnergeticRockGenre = !isSoftRockGenre && matchesAnySubstring(genreLower, [
-                "rock", "punk", "j-rock", "indie rock", "alt-rock", "alternative", "搖滾", "摇滚"
+                "rock", "punk", "j-rock", "indie rock", "alt-rock", "alternative",
+                "搖滾", "摇滚", "另類", "另类"
             ])
 
             let isSkaGenre = genreWords.contains("ska")
@@ -295,7 +323,7 @@ enum MyMoodEngine {
 
             let isAcousticOrFolkGenre = matchesAnySubstring(genreLower, [
                 "acoustic", "folk", "easy listening", "singer/songwriter", "singer-songwriter",
-                "bossa", "輕音樂", "轻音乐", "民謠", "民谣"
+                "bossa", "country", "輕音樂", "轻音乐", "民謠", "民谣", "鄉村", "乡村", "原音"
             ])
 
             let isAmbientOrNewAgeGenre = matchesAnySubstring(genreLower, [
@@ -305,27 +333,38 @@ enum MyMoodEngine {
 
             let isHipHopOrRapGenre = matchesAnySubstring(genreLower, [
                 "hip-hop", "hip hop", "rap", "trap", "gangsta", "嘻哈", "饒舌", "饶舌"
-            ])
+            ]) && !matchesAnySubstring(genreLower, ["dance/hiphop"])
 
-            // Pure Dance / Electronic / Club genres (Hip-Hop / Rap excluded so pure rap doesn't flood Dance)
             let isHighEnergyElectronicGenre = matchesAnySubstring(genreLower, [
                 "dance", "electronic", "edm", "house", "techno", "trance", "club",
                 "synthpop", "electropop", "disco", "funk", "舞曲", "電子", "电子"
             ]) && !isHipHopOrRapGenre
                 && !matchesAnySubstring(genreLower, ["downtempo", "chill", "ambient", "lounge", "trip-hop"])
 
-            let isAnimeGenre = matchesAnySubstring(genreLower, ["anime", "vocaloid", "動漫", "动漫"])
+            let isAnimeGenre = matchesAnySubstring(genreLower, [
+                "anime", "vocaloid", "動漫", "动漫", "動畫", "动画", "アニメ"
+            ])
 
             let isCantoOrMandoGenre = matchesAnySubstring(genreLower, [
-                "mandopop", "cantopop", "c-pop", "chinese", "國語", "国语", "華語", "华语", "粵語", "粤语"
+                "mandopop", "cantopop", "c-pop", "tai-pop", "chinese",
+                "國語", "国语", "華語", "华语", "粵語", "粤语", "台灣流行", "台湾流行"
+            ])
+
+            let isJPopGenre = matchesAnySubstring(genreLower, [
+                "j-pop", "jpop", "日本流行", "domestic(j-pops)", "kayokyoku"
             ])
 
             let isVocalPopGenre = isCantoOrMandoGenre
-                || matchesAnySubstring(genreLower, ["j-pop", "k-pop", "kayokyoku", "流行"])
+                || isJPopGenre
+                || matchesAnySubstring(genreLower, ["k-pop", "韓國流行", "流行"])
                 || genreWords.contains("pop")
 
             let isSoundtrackGenre = matchesAnySubstring(genreLower, [
                 "soundtrack", "score", "原聲", "原声"
+            ])
+
+            let isSoulGenre = matchesAnySubstring(genreLower, [
+                "soul", "r&b", "靈魂", "灵魂"
             ])
 
             return PreparedTrack(
@@ -338,13 +377,17 @@ enum MyMoodEngine {
                 hasBalladTag: hasBalladTag,
                 hasSoftArrangementTag: hasSoftArrangementTag,
                 hasInstrumentalTag: hasInstrumentalTag,
+                isKaraokeOrOffVocal: isKaraokeOrOffVocal,
                 hasChillRemixTag: hasChillRemixTag,
                 hasClubRemixTag: hasClubRemixTag,
                 hasDramaOrMovieTieIn: hasDramaOrMovieTieIn,
                 isSadTitle: isSadTitle,
                 isLullabyTitle: isLullabyTitle,
+                hasExclamation: hasExclamation,
+                isShortSkit: isShortSkit,
                 isHeavyGenre: isHeavyGenre,
                 isSoftRockGenre: isSoftRockGenre,
+                isFastPopRockGenre: isFastPopRockGenre,
                 isEnergeticRockGenre: isEnergeticRockGenre,
                 isSkaGenre: isSkaGenre,
                 isAcousticOrFolkGenre: isAcousticOrFolkGenre,
@@ -352,14 +395,16 @@ enum MyMoodEngine {
                 isHighEnergyElectronicGenre: isHighEnergyElectronicGenre,
                 isHipHopOrRapGenre: isHipHopOrRapGenre,
                 isAnimeGenre: isAnimeGenre,
+                isJPopGenre: isJPopGenre,
                 isVocalPopGenre: isVocalPopGenre,
                 isCantoOrMandoGenre: isCantoOrMandoGenre,
-                isSoundtrackGenre: isSoundtrackGenre
+                isSoundtrackGenre: isSoundtrackGenre,
+                isSoulGenre: isSoulGenre
             )
         }
     }
 
-    // MARK: - Core Matrix & Relative Dominance Selection (P1 Waterlevel Control)
+    // MARK: - Core Matrix & Relative Dominance Selection
 
     private static func computeCoreMoodScoreMatrix(
         prepared: [PreparedTrack]
@@ -387,11 +432,9 @@ enum MyMoodEngine {
         let total = songs.count
         let isTinyLibrary = (total <= 20)
 
-        // Calibrated waterlevels per channel (quality-first; zero forced padding for Extreme)
         let (minScore, maxRatio, softMinCount, dominanceMargin): (Int, Double, Int, Int) = {
             switch kind {
             case .extreme:
-                // Benchmark: ~5.7% of library — strictly quality-first, zero forced padding
                 return (5, 0.08, 0, 1)
             case .dance:
                 return (4, 0.12, isTinyLibrary ? 1 : 6, 2)
@@ -400,7 +443,6 @@ enum MyMoodEngine {
             case .relax:
                 return (4, 0.11, isTinyLibrary ? 1 : 6, 2)
             case .mellow:
-                // Tighter margin (1) so dramatic belters stay cleanly in Emotional rather than spilling into Mellow
                 return (4, 0.12, isTinyLibrary ? 1 : 6, 1)
             case .upbeat:
                 return (4, 0.13, isTinyLibrary ? 1 : 8, 2)
@@ -431,7 +473,11 @@ enum MyMoodEngine {
                 let scores = coreScores[idx]
                 let s = scores[kind] ?? 0
                 let bestScore = scores.values.max() ?? 0
-                let passesDominance = (s >= bestScore - dominanceMargin)
+                var passesDominance = (s >= bestScore - dominanceMargin)
+                // If a track clearly qualifies as Extreme (>= 5), do not let it also spill into bubbly Upbeat
+                if kind == .upbeat && (scores[.extreme] ?? 0) >= 5 {
+                    passesDominance = false
+                }
                 candidates.append((item.track, s, passesDominance, tie))
             }
         }
@@ -457,7 +503,7 @@ enum MyMoodEngine {
         return MyMoodChannel(kind: kind, timeSlot: timeSlot, tracks: picked)
     }
 
-    // MARK: - Core 8 Mood Scoring Rules (v2.1.1)
+    // MARK: - Core 8 Mood Scoring Rules (v2.1.2)
 
     private static func scoreCoreMood(_ item: PreparedTrack, kind: MyMoodChannelKind) -> Int {
         let track = item.track
@@ -466,23 +512,28 @@ enum MyMoodEngine {
         let words = item.titleWords
         let dur = track.duration
 
+        // Never put < 1-minute skits/interludes into energetic/upbeat/dance/extreme
+        if item.isShortSkit && (kind == .energetic || kind == .upbeat || kind == .dance || kind == .extreme) {
+            return -6
+        }
+
         switch kind {
         case .energetic:
             var s = 0
             if track.bpm >= 124 { s += 5 }
             else if track.bpm > 0 && track.bpm <= 92 { s -= 4 }
 
-            // Specific energetic genres (Soft Rock & generic Pop/Cantopop/Mandopop do NOT auto-qualify)
             if item.isAnimeGenre { s += 3 }
             else if item.isEnergeticRockGenre { s += 3 }
             else if item.isHighEnergyElectronicGenre { s += 2 }
-            else if matchesAnySubstring(genre, ["j-pop", "k-pop"]) { s += 1 }
+            else if item.isJPopGenre || matchesAnySubstring(genre, ["k-pop", "韓國流行"]) { s += 1 }
 
-            // Clean energetic title cues (removed bare "star", "活", "飛"; moved "shine" here from Upbeat)
+            if item.hasExclamation && !item.isSadTitle { s += 2 }
+
             if !words.isDisjoint(with: [
                 "run", "running", "jump", "fire", "flame", "power", "hero", "rise", "spark",
                 "rush", "dash", "fly", "flying", "wings", "brave", "shine", "bright", "victory",
-                "blaze", "ignition", "overdrive", "limit", "alive", "go", "fight", "sirius"
+                "blaze", "ignition", "overdrive", "limit", "alive", "go", "fight", "sirius", "blast"
             ]) || matchesAnySubstring(title, [
                 "衝", "冲", "燃", "熱血", "热血", "閃耀", "闪耀", "流星", "疾走", "起飛", "起飞",
                 "冒險", "冒险", "勇氣", "勇气", "夢想", "梦想", "未來", "未来", "希望", "奇蹟", "奇迹",
@@ -491,17 +542,16 @@ enum MyMoodEngine {
                 s += 3
             }
 
-            // Standard anisong / energetic-rock push bonus ONLY for non-soft Anime/Rock
             if (item.isAnimeGenre || item.isEnergeticRockGenre)
                 && dur >= 180 && dur <= 275
                 && !item.hasBalladTag && !item.hasSoftArrangementTag {
                 s += 1
             }
 
-            // Cross-mood penalties
             if item.isSadTitle { s -= 6 }
             if item.isLullabyTitle { s -= 7 }
             if item.isSoftRockGenre { s -= 4 }
+            if item.isKaraokeOrOffVocal { s -= 5 }
             if item.hasBalladTag || item.hasSoftArrangementTag || item.isAcousticOrFolkGenre || item.isAmbientOrNewAgeGenre { s -= 6 }
             if item.hasDramaOrMovieTieIn && item.isCantoOrMandoGenre { s -= 4 }
             if title.contains("...") || title.contains("…") { s -= 2 }
@@ -512,18 +562,15 @@ enum MyMoodEngine {
             if track.bpm > 0 && track.bpm <= 96 { s += 4 }
             else if track.bpm >= 126 { s -= 4 }
 
-            // Daytime breezy/acoustic/folk/easy-listening belongs in Relax;
-            // New Age / Solo Piano / Classical routes primarily to Mellow + Midnight instead.
             if item.isAcousticOrFolkGenre { s += 5 }
             else if matchesAnySubstring(genre, ["chill", "indie folk", "surf"]) { s += 4 }
+            else if item.isSoftRockGenre { s += 4 }
             else if item.isAmbientOrNewAgeGenre { s += 2 }
-            else if item.isSoftRockGenre { s += 2 }
-            else if item.isSoundtrackGenre && !item.hasDramaOrMovieTieIn && dur >= 145 && dur <= 240 { s += 2 }
+            else if item.isSoundtrackGenre && !item.hasDramaOrMovieTieIn && dur >= 145 && dur <= 240 { s += 3 }
 
-            if item.hasSoftArrangementTag { s += 3 }
-            if item.hasInstrumentalTag && dur >= 150 && !item.isAmbientOrNewAgeGenre { s += 2 }
+            if item.hasSoftArrangementTag { s += 4 }
+            if item.hasInstrumentalTag && !item.isKaraokeOrOffVocal && dur >= 150 && !item.isAmbientOrNewAgeGenre { s += 2 }
 
-            // Clean relaxing title cues (removed bare "海")
             if !words.isDisjoint(with: [
                 "breeze", "morning", "sunday", "coffee", "tea", "forest", "meadow", "calm",
                 "peace", "peaceful", "rest", "lazy", "gentle", "sunny", "sunshine", "warm",
@@ -531,17 +578,17 @@ enum MyMoodEngine {
             ]) || matchesAnySubstring(title, [
                 "微風", "微风", "清風", "清风", "悠閒", "悠闲", "治癒", "治愈", "療癒", "疗愈",
                 "森林", "午後", "午后", "陽光", "阳光", "晴朗", "散步", "咖啡", "早安", "田園", "田园",
-                "假日", "安靜", "安静", "平靜", "平静", "そら", "風車", "ひだまり", "おだやか", "のんびり"
+                "假日", "安靜", "安静", "平靜", "平静", "そら", "風車", "ひだまり", "おだやか", "のんびり",
+                "小草", "小茉莉"
             ]) {
                 s += 3
             }
 
-            // Exclude short sparse/ambient interludes (< 2:15) from cozy Relax
             if (item.isAmbientOrNewAgeGenre || item.hasInstrumentalTag) && dur > 0 && dur < 135 {
                 s -= 4
             }
 
-            if item.isSadTitle { s -= 6 }
+            if item.isSadTitle || item.hasExclamation || item.isKaraokeOrOffVocal { s -= 6 }
             if item.isHeavyGenre || item.isHighEnergyElectronicGenre || item.hasClubRemixTag || item.isHipHopOrRapGenre { s -= 6 }
             return s
 
@@ -553,19 +600,23 @@ enum MyMoodEngine {
             if matchesAnySubstring(genre, ["disco", "funk", "bubblegum", "surf"]) { s += 4 }
             else if item.isSkaGenre && dur > 170 { s += 3 }
             else if item.isAnimeGenre { s += 2 }
-            else if matchesAnySubstring(genre, ["k-pop", "j-pop"]) || item.isVocalPopGenre { s += 1 }
+            else if item.isSoulGenre && (item.hasExclamation || dur <= 260) { s += 2 }
+            else if item.isJPopGenre || matchesAnySubstring(genre, ["k-pop", "韓國流行"]) || item.isVocalPopGenre { s += 1 }
 
-            // Joyful, playful, bright cues
-            // Removed "好き", "幸福", "shine", "逢えたら", "愛", "愛情", "約會", "樂" to prevent ballad false positives!
+            if item.hasExclamation && !item.isSadTitle && !item.isHeavyGenre { s += 2 }
+
+            // Bright playful cues (removed bare "world", "magic", "friday", "好き", "幸福", "shine", "逢えたら")
             if !words.isDisjoint(with: [
                 "happy", "smile", "smiling", "summer", "sweet", "fun", "party", "sunny",
                 "kiss", "lucky", "cheer", "joy", "yay", "bounce", "candy", "sugar",
-                "world", "mine", "colorful", "magic", "wonder", "hello", "dance"
+                "colorful", "wonder", "hello", "dance", "daddy", "ahoy", "boom",
+                "holiday", "sunshine", "weekend", "lovely", "charming"
             ]) || matchesAnySubstring(title, [
-                "戀愛", "恋爱", "微笑", "開心", "开心", "快樂", "快乐", "歡樂", "欢乐",
+                "world is mine", "戀愛", "恋爱", "微笑", "開心", "开心", "快樂", "快乐", "歡樂", "欢乐",
                 "夏天", "夏日", "甜蜜", "甜心", "晴天", "好運", "好运", "派對", "派对",
-                "頻率", "频率", "可愛", "可爱", "俏皮",
-                "ハッピー", "スマイル", "恋愛", "恋する", "カラフル", "シャララ", "ワクワク"
+                "頻率", "频率", "可愛", "可爱", "俏皮", "閃亮", "闪亮", "心跳",
+                "ハッピー", "スマイル", "恋愛", "恋する", "カラフル", "シャララ", "ワクワク",
+                "キラキラ", "ドキドキ", "トキメキ", "乙女"
             ]) {
                 s += 3
             }
@@ -575,8 +626,13 @@ enum MyMoodEngine {
                 s += 1
             }
 
+            // Long tracks (>= 5:05) are rarely bubbly upbeat unless Disco/Funk
+            if dur >= 305 && !matchesAnySubstring(genre, ["disco", "funk"]) {
+                s -= 3
+            }
+
             if item.isSadTitle { s -= 7 }
-            if item.isLullabyTitle { s -= 6 }
+            if item.isLullabyTitle || item.isKaraokeOrOffVocal { s -= 6 }
             if item.hasBalladTag || item.hasSoftArrangementTag || item.isHeavyGenre || item.isAmbientOrNewAgeGenre { s -= 5 }
             if item.hasDramaOrMovieTieIn && item.isCantoOrMandoGenre { s -= 4 }
             return s
@@ -586,24 +642,20 @@ enum MyMoodEngine {
             if track.bpm > 0 && track.bpm <= 92 { s += 5 }
             else if track.bpm >= 122 { s -= 5 }
 
-            // Explicit arrangement & lullaby cues (protects 1:34 Ballade & Aimer's Twinkle Twinkle Little Star)
             if item.hasBalladTag { s += 5 }
             if item.hasSoftArrangementTag { s += 4 }
             if item.isLullabyTitle { s += 4 }
 
-            // Soft / intimate / bedtime-piano genres (New Age & Classical route here for calm evening/bedtime vibe;
-            // generic Mandopop/Cantopop & long-duration blanket auto-pass REMOVED to eliminate 169-track overflow!)
             if item.isAmbientOrNewAgeGenre {
                 s += 4
-            } else if matchesAnySubstring(genre, ["ballad", "acoustic", "folk", "singer", "chill", "soul", "r&b", "easy listening", "抒情", "藍調", "蓝调", "靈魂", "灵魂", "民謠", "民谣", "輕音樂", "轻音乐"]) {
+            } else if matchesAnySubstring(genre, ["ballad", "acoustic", "folk", "singer", "chill", "easy listening", "抒情", "民謠", "民谣", "輕音樂", "轻音乐"]) {
                 s += 3
             } else if item.isSoftRockGenre {
                 s += 2
-            } else if matchesAnySubstring(genre, ["j-pop", "indie", "pop"]) && !item.isAnimeGenre {
+            } else if (item.isJPopGenre || matchesAnySubstring(genre, ["indie", "pop"])) && !item.isAnimeGenre {
                 s += 1
             }
 
-            // Clean mellow title cues (no bare "夢" or "星")
             if !words.isDisjoint(with: [
                 "soft", "softly", "slow", "slowly", "rain", "rainy", "showers", "moon", "moonlight",
                 "sleep", "quiet", "winter", "snow", "whisper", "gentle", "autumn", "lullaby",
@@ -618,22 +670,19 @@ enum MyMoodEngine {
                 s += 3
             }
 
-            // Modest tiebreaker (+1 only) for very long slow songs (>= 5:00) — never enough alone to push belters/anisongs in
-            if dur >= 300 && !item.isHeavyGenre && !item.isEnergeticRockGenre && !item.isHighEnergyElectronicGenre && !item.isAnimeGenre {
+            if dur >= 300 && !item.isHeavyGenre && !item.isEnergeticRockGenre && !item.isHighEnergyElectronicGenre && !item.isAnimeGenre && !item.hasExclamation {
                 s += 1
             }
 
-            // Exclude short sparse ambient interludes (< 2:15) like Kitaro's "無可有" (1:57), while preserving Ballade tags!
             if item.isAmbientOrNewAgeGenre && !item.hasBalladTag && !item.isLullabyTitle && dur > 0 && dur < 135 {
                 s -= 4
             }
 
-            // Penalize non-ballad Anime tracks of ANY length (blocks 5:07 fripSide anisongs!)
             if item.isAnimeGenre && !item.hasBalladTag && !item.hasSoftArrangementTag && !item.isLullabyTitle {
                 s -= 2
             }
 
-            if item.isHeavyGenre || item.isEnergeticRockGenre || item.isHighEnergyElectronicGenre || item.hasClubRemixTag || item.isHipHopOrRapGenre {
+            if item.isHeavyGenre || item.isEnergeticRockGenre || item.isHighEnergyElectronicGenre || item.hasClubRemixTag || item.isHipHopOrRapGenre || item.hasExclamation || item.isKaraokeOrOffVocal {
                 s -= 6
             }
             return s
@@ -645,23 +694,23 @@ enum MyMoodEngine {
 
             if item.hasChillRemixTag { s += 5 }
 
-            // Strictly lounge/jazz/bossa/downtempo genres — generic Electronic excluded
+            // Bare "soul" downgraded from +5 to +2 so upbeat R&B/Soul tracks like DADDY! DADDY! DO! stay out!
             if matchesAnySubstring(genre, [
                 "jazz", "lounge", "bossa", "downtempo", "trip-hop", "chillout", "chill",
-                "soul", "blues", "city pop", "neo-soul", "爵士", "沙發", "沙发", "巴薩", "都會"
+                "city pop", "neo-soul", "爵士", "沙發", "沙发", "巴薩", "都會"
             ]) {
                 s += 5
             } else if (item.isSoundtrackGenre || item.hasInstrumentalTag)
                 && !item.hasDramaOrMovieTieIn
+                && !item.isKaraokeOrOffVocal
                 && (item.hasInstrumentalTag || (dur >= 120 && dur <= 210)) {
-                // Only instrumental or BGM-length (2:00-3:30) soundtracks enter Lounge;
-                // blocks full-length vocal anime songs tagged Soundtrack (e.g. 4:30+ EDs & insert songs)!
                 s += 4
+            } else if item.isSoulGenre {
+                s += 2
             } else if item.isCantoOrMandoGenre && !item.isSadTitle && !item.hasDramaOrMovieTieIn {
                 s += 1
             }
 
-            // Clean urban/chill lounge cues (no "東京", "tokyo", bare "夜", bare "night")
             if !words.isDisjoint(with: [
                 "midnight", "cafe", "coffee", "bar", "neon", "velvet", "groove", "smooth",
                 "lounge", "jazz", "bossa", "cocktail", "champagne", "bourbon", "whisky",
@@ -673,10 +722,9 @@ enum MyMoodEngine {
                 s += 3
             }
 
-            if item.isHighEnergyElectronicGenre || item.hasClubRemixTag || item.isHipHopOrRapGenre { s -= 5 }
+            if item.isHighEnergyElectronicGenre || item.hasClubRemixTag || item.isHipHopOrRapGenre || item.hasExclamation || item.isKaraokeOrOffVocal { s -= 5 }
             if item.isHeavyGenre || item.isAnimeGenre { s -= 6 }
-            if item.isSadTitle { s -= 5 }
-            if item.hasDramaOrMovieTieIn { s -= 5 }
+            if item.isSadTitle || item.hasDramaOrMovieTieIn { s -= 5 }
             return s
 
         case .emotional:
@@ -685,8 +733,8 @@ enum MyMoodEngine {
             else if track.bpm >= 132 { s -= 3 }
 
             if matchesAnySubstring(genre, ["ballad", "抒情"]) { s += 4 }
-            else if item.isCantoOrMandoGenre { s += 2 }
-            else if matchesAnySubstring(genre, ["singer", "c-pop", "j-pop", "soundtrack", "原聲帶", "原声带"]) { s += 1 }
+            else if item.isCantoOrMandoGenre || matchesAnySubstring(genre, ["藍調", "蓝调"]) { s += 2 }
+            else if item.isJPopGenre || matchesAnySubstring(genre, ["singer", "soundtrack", "原聲帶", "原声带"]) { s += 1 }
 
             if item.hasDramaOrMovieTieIn && dur >= 195 {
                 s += 3
@@ -696,8 +744,6 @@ enum MyMoodEngine {
                 s += 4
             }
 
-            // Romantic & deep emotional cues ("愛", "愛情", "約會" converged here from Upbeat;
-            // playful "戀愛/恋爱" excluded from bare "愛")
             let hasPlayfulLove = matchesAnySubstring(title, ["戀愛", "恋爱", "恋愛"])
             let hasBareLove = !hasPlayfulLove && matchesAnySubstring(title, ["愛", "爱"])
             if !words.isDisjoint(with: [
@@ -720,17 +766,15 @@ enum MyMoodEngine {
                 s += 1
             }
 
-            if item.isHeavyGenre || item.hasClubRemixTag || item.isHipHopOrRapGenre { s -= 4 }
+            if item.isHeavyGenre || item.hasClubRemixTag || item.isHipHopOrRapGenre || item.hasExclamation { s -= 4 }
             if item.isAmbientOrNewAgeGenre || item.hasInstrumentalTag || item.isLullabyTitle { s -= 4 }
             return s
 
         case .dance:
             var s = 0
-            // BPM alone (+3) now requires genre or dance cues to cross >= 4 (prevents mid-tempo pop ballads from slipping in)
             if track.bpm >= 116 && track.bpm <= 145 { s += 3 }
             else if track.bpm > 0 && track.bpm <= 96 { s -= 5 }
 
-            // Pure Dance / Electronic / Club genres (Hip-Hop / Rap excluded)
             if item.isHighEnergyElectronicGenre { s += 5 }
             else if matchesAnySubstring(genre, ["r&b", "pop", "k-pop"]) && track.bpm >= 120 { s += 2 }
 
@@ -750,43 +794,43 @@ enum MyMoodEngine {
             if item.isHipHopOrRapGenre { s -= 5 }
             if item.hasBalladTag || item.hasSoftArrangementTag || item.isAcousticOrFolkGenre || item.isAmbientOrNewAgeGenre { s -= 6 }
             if item.hasChillRemixTag { s -= 4 }
-            if item.isSadTitle || item.isLullabyTitle { s -= 4 }
+            if item.isSadTitle || item.isLullabyTitle || item.isKaraokeOrOffVocal { s -= 4 }
             return s
 
         case .extreme:
-            // Quality-first Extreme rules (minScore = 5, zero forced padding, ~5-8% cap):
-            // Includes Heavy/Metal/Hard Rock/Punk/Pop-Punk, fast short Ska-Punk (<= 2:50),
-            // and energetic Rock paired with high BPM or intense title cues — while keeping Soft Rock & sad tracks out.
             var s = 0
             if track.bpm >= 145 { s += 4 }
             else if track.bpm >= 134 && (item.isHeavyGenre || item.isEnergeticRockGenre) { s += 4 }
             else if track.bpm > 0 && track.bpm < 110 { s -= 5 }
 
-            if item.isHeavyGenre {
+            if item.isHeavyGenre || item.isFastPopRockGenre {
                 s += 5
             } else if item.isSkaGenre && dur > 0 && dur <= 170 {
-                // Fast short Ska-Punk tracks (e.g. ~2 min Ska-Punk)
                 s += 5
             } else if item.isEnergeticRockGenre {
-                // Generic Rock/Alternative stays at +1 alone (keeps calm guitar rock like Spring Thief out),
-                // but qualifies (1 + 4 = 5) when combined with intense title cues or fast BPM!
                 s += 1
             }
 
+            // Tier-1 unmistakable intense/metal/dark-anime cues (+5, qualifies even on Anime/Electronic genres)
+            // Tier-2 rock-paired intense cues (+4, requires Rock/Heavy/BPM to reach >= 5 so Cantopop ballads never slip in)
             if !words.isDisjoint(with: [
-                "burn", "burning", "storm", "thunder", "rage", "kill", "killer", "war",
-                "wild", "crazy", "loud", "scream", "screaming", "chaos", "fury", "riot",
-                "inferno", "destroy", "destruction", "savage", "brutal", "monster", "beast",
-                "hell", "doom", "blood", "metal", "punk", "crash", "smash", "overload", "slave"
+                "rage", "kill", "killer", "scream", "screaming", "chaos", "fury", "riot",
+                "inferno", "destroy", "destruction", "savage", "brutal", "bloodseeker",
+                "punks", "punk", "metal", "overload", "slave"
             ]) || matchesAnySubstring(title, [
-                "絶体絶命", "狂亂", "狂乱", "暴走", "憤怒", "愤怒", "燃燒", "燃烧", "轟鳴", "轰鸣",
+                "絶体絶命", "狂亂", "狂乱", "暴走", "轟鳴", "轰鸣",
                 "爆裂", "激戰", "激战", "破滅", "破灭", "咆哮", "宣戰", "宣战", "毀滅", "毁灭",
-                "レッド", "パージ", "ブラッド", "カオス", "デス"
+                "心臓を捧げよ", "レッド", "パージ", "ブラッド", "カオス", "デス"
             ]) {
+                s += 5
+            } else if !words.isDisjoint(with: [
+                "burn", "burning", "storm", "thunder", "war", "wild", "crazy", "loud",
+                "monster", "beast", "hell", "doom", "blood", "crash", "smash", "blast", "fight"
+            ]) || matchesAnySubstring(title, ["燃燒", "燃烧", "憤怒", "愤怒"]) {
                 s += 4
             }
 
-            if item.isSadTitle || item.isLullabyTitle { s -= 6 }
+            if item.isSadTitle || item.isLullabyTitle || item.isKaraokeOrOffVocal { s -= 6 }
             if item.isSoftRockGenre { s -= 5 }
             if item.hasBalladTag || item.hasSoftArrangementTag || item.isAcousticOrFolkGenre || item.isAmbientOrNewAgeGenre { s -= 8 }
             if item.hasDramaOrMovieTieIn && item.isCantoOrMandoGenre { s -= 5 }
@@ -820,7 +864,7 @@ enum MyMoodEngine {
                 || matchesAnySubstring(title, ["早安", "早晨", "清晨", "晨光", "朝陽", "朝阳", "曙光", "朝"]) {
                 s += 3
             }
-            if item.isSadTitle || item.isHeavyGenre { s -= 5 }
+            if item.isSadTitle || item.isHeavyGenre || item.isKaraokeOrOffVocal { s -= 5 }
             return s
 
         case .daytime:
@@ -829,7 +873,7 @@ enum MyMoodEngine {
                 || matchesAnySubstring(title, ["白天", "晴天", "陽光", "阳光", "藍天", "蓝天", "夏日"]) {
                 s += 2
             }
-            if item.isSadTitle { s -= 4 }
+            if item.isSadTitle || item.isKaraokeOrOffVocal { s -= 4 }
             return s
 
         case .evening:
@@ -838,7 +882,7 @@ enum MyMoodEngine {
                 || matchesAnySubstring(title, ["黃昏", "黄昏", "傍晚", "夕陽", "夕阳", "日落", "暮色"]) {
                 s += 3
             }
-            if item.isHeavyGenre { s -= 4 }
+            if item.isHeavyGenre || item.isKaraokeOrOffVocal { s -= 4 }
             return s
 
         case .night:
@@ -847,6 +891,7 @@ enum MyMoodEngine {
                 || matchesAnySubstring(title, ["夜晚", "夜色", "月光", "星空", "星夜", "今夜", "晚風", "晚风"]) {
                 s += 3
             }
+            if item.isKaraokeOrOffVocal { s -= 4 }
             return s
 
         case .midnight:
@@ -858,7 +903,7 @@ enum MyMoodEngine {
                 || matchesAnySubstring(title, ["午夜", "深夜", "半夜", "夜半", "失眠", "入睡", "晚安", "靜夜", "静夜"]) {
                 s += 3
             }
-            if item.isHeavyGenre || item.isHighEnergyElectronicGenre { s -= 5 }
+            if item.isHeavyGenre || item.isHighEnergyElectronicGenre || item.isKaraokeOrOffVocal { s -= 5 }
             return s
         }
     }
