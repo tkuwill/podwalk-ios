@@ -31,12 +31,21 @@
           "NSAppleMusicUsageDescription": "PodWalk accesses your Apple Music library to browse and play your songs, albums, artists, and playlists through retro hardware interfaces."
         }
       },
-      "version": "2.1.1",
-      "versionDate": "2026-12-26T07:03:51Z",
-      "versionDescription": "v2.1.1: Refine MyMood v2 rules (fix Mellow overflow, Soundtrack/Rap/Upbeat filters, Extreme threshold) and update docs",
-      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.1/PodWalk.ipa",
-      "size": 4457715,
+      "version": "2.1.2",
+      "versionDate": "2026-12-26T08:12:04Z",
+      "versionDescription": "v2.1.2: Calibrate MyMood rules against full 1308-track library (localized genres, album format whitelist, exclamation boost, Extreme/Lounge/Dance fixes)",
+      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.2/PodWalk.ipa",
+      "size": 4459079,
       "versions": [
+        {
+          "version": "2.1.2",
+          "buildVersion": "41",
+          "date": "2026-12-26T08:12:04Z",
+          "localizedDescription": "v2.1.2: Calibrate MyMood rules against full 1308-track library (localized genres, album format whitelist, exclamation boost, Extreme/Lounge/Dance fixes)",
+          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.2/PodWalk.ipa",
+          "size": 4459079,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.1.1",
           "buildVersion": "40",
@@ -116,15 +125,6 @@
           "localizedDescription": "v2.0.5: Clean remaining trademark strings and add auto-updating AltStore/SideStore source.json",
           "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.5/PodWalk.ipa",
           "size": 4419390,
-          "minOSVersion": "16.0"
-        },
-        {
-          "version": "2.0.4",
-          "buildVersion": "31",
-          "date": "2026-12-23T06:46:24Z",
-          "localizedDescription": "Tri-mode retro music player (Classic Wheel, Cassette Deck, Digital PW-463) with 3D Album Flow, 4 cassette shells, Side A/B flip, MyMood Channels, alphabet index bar, screensavers, embedded lyrics, physical HOLD switches, and full systemMusicPlayer Replay sync.",
-          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.4/PodWalk.ipa",
-          "size": 4419379,
           "minOSVersion": "16.0"
         }
       ]
