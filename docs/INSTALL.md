@@ -69,11 +69,12 @@ By design (inspired by classic portable players), general library sync and **MyM
 - When you enter **MyMood Channels**, PodWalk alerts you if unanalyzed songs are detected. Press **`OPTION → Update Channels`** to analyze and add them into the 10 channels.
 
 ### Why do some songs appear in unexpected MyMood Channels?
-> **Heads up**: **MyMood Channels** classification is still being tuned and **can occasionally be wildly off**.
+> **Note**: Mood classification is influenced by both **listener subjectivity** and **iOS metadata constraints**, so tracks may occasionally appear in unexpected channels or differ from your intuition.
 
-Because iOS does not allow third-party apps to read DRM-protected Apple Music audio waveforms (and most streaming tracks do not expose BPM metadata), PodWalk cannot perform true acoustic / 12-tone analysis like dedicated vintage hardware. Instead, it uses **100% automatic metadata heuristics** (`genre`, `duration`, `bpm` when available, and title/artist/album keywords).
+1. **Mood perception is inherently subjective**: Even for the exact same song, one listener may hear it as *Emotional*, another as *Mellow* or *Relax*, or feel it fits multiple channels — there is no single "correct" label.
+2. **iOS / Apple Music DRM limits**: Third-party apps cannot read raw audio waveforms from Apple Music for true 12-tone acoustic analysis like classic standalone hardware, and most streaming tracks do not expose BPM. PodWalk therefore classifies tracks using **100% automatic sanitized metadata rules** (excluding artist/album names and movie/drama promotional brackets, combining `genre`, `duration`, arrangement tags, `bpm` when available, and cross-mood conflict filtering).
 
-Occasionally, a track's title or genre tag can trigger a funny mismatch (for example, an energetic anime rock song containing the word "star" landing in *Mellow*, or an upbeat song with "night" in the title landing in *Lounge*). To preserve the authentic "let the player decide" experience, PodWalk intentionally avoids manual channel editing — we are collecting real-world listening feedback to gradually refine the automatic rules and weights over time.
+To preserve the authentic classic portable-player spirit of letting the device decide and surprise you, PodWalk intentionally does not offer manual channel editing or exclusion. General rules continue to be refined from real-world listening while staying fully automatic.
 
 ### Why don't I see lyrics on some tracks?
 PodWalk reads locally embedded lyrics exposed by iOS (`MPMediaItem.lyrics`). Streaming-only tracks whose lyrics are fetched dynamically inside Apple Music are not accessible to third-party apps due to iOS privacy/API limits.
