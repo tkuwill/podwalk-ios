@@ -1055,7 +1055,15 @@ final class AppleMusicManager: ObservableObject {
 
     /// Plays a mood channel with an optional animation-first debounce so SwiftUI channel slide runs at locked 60fps.
     func playMoodChannel(_ channel: MyMoodChannel, useExistingPreview: Bool = false, delaySeconds: TimeInterval = 0) {
-        guard !channel.tracks.isEmpty else { return }
+        guard !channel.tracks.isEmpty else {
+            pendingMoodPlayWorkItem?.cancel()
+            pendingMoodPlayWorkItem = nil
+            activeMoodChannelKind = nil
+            if isPlaying {
+                pausePlayback()
+            }
+            return
+        }
         pendingMoodPlayWorkItem?.cancel()
         pendingMoodPlayWorkItem = nil
         clearPendingInterruptionResume()
