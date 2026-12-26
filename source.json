@@ -31,12 +31,21 @@
           "NSAppleMusicUsageDescription": "PodWalk accesses your Apple Music library to browse and play your songs, albums, artists, and playlists through retro hardware interfaces."
         }
       },
-      "version": "2.1.0",
-      "versionDate": "2026-12-26T05:14:11Z",
-      "versionDescription": "v2.1.0: Overhaul MyMood classification engine with title isolation, negative penalties, and calibrated channel caps",
-      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.0/PodWalk.ipa",
-      "size": 4458027,
+      "version": "2.1.1",
+      "versionDate": "2026-12-26T07:03:51Z",
+      "versionDescription": "v2.1.1: Refine MyMood v2 rules (fix Mellow overflow, Soundtrack/Rap/Upbeat filters, Extreme threshold) and update docs",
+      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.1/PodWalk.ipa",
+      "size": 4457715,
       "versions": [
+        {
+          "version": "2.1.1",
+          "buildVersion": "40",
+          "date": "2026-12-26T07:03:51Z",
+          "localizedDescription": "v2.1.1: Refine MyMood v2 rules (fix Mellow overflow, Soundtrack/Rap/Upbeat filters, Extreme threshold) and update docs",
+          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.1/PodWalk.ipa",
+          "size": 4457715,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.1.0",
           "buildVersion": "39",
