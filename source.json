@@ -31,12 +31,21 @@
           "NSAppleMusicUsageDescription": "PodWalk accesses your Apple Music library to browse and play your songs, albums, artists, and playlists through retro hardware interfaces."
         }
       },
-      "version": "2.1.2",
-      "versionDate": "2026-12-26T08:12:04Z",
-      "versionDescription": "v2.1.2: Calibrate MyMood rules against full 1308-track library (localized genres, album format whitelist, exclamation boost, Extreme/Lounge/Dance fixes)",
-      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.2/PodWalk.ipa",
-      "size": 4459079,
+      "version": "2.1.3",
+      "versionDate": "2026-12-27T09:53:35Z",
+      "versionDescription": "v2.1.3: Use union matching for MyMood time-of-day channels to improve track variety and update FAQ",
+      "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.3/PodWalk.ipa",
+      "size": 4458747,
       "versions": [
+        {
+          "version": "2.1.3",
+          "buildVersion": "42",
+          "date": "2026-12-27T09:53:35Z",
+          "localizedDescription": "v2.1.3: Use union matching for MyMood time-of-day channels to improve track variety and update FAQ",
+          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.1.3/PodWalk.ipa",
+          "size": 4458747,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.1.2",
           "buildVersion": "41",
@@ -116,15 +125,6 @@
           "localizedDescription": "v2.0.6: Auto-resume playback after Clock alarm audio interruptions on iOS 26",
           "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.6/PodWalk.ipa",
           "size": 4426186,
-          "minOSVersion": "16.0"
-        },
-        {
-          "version": "2.0.5",
-          "buildVersion": "32",
-          "date": "2026-12-23T07:41:08Z",
-          "localizedDescription": "v2.0.5: Clean remaining trademark strings and add auto-updating AltStore/SideStore source.json",
-          "downloadURL": "https://github.com/tkuwill/podwalk-ios/releases/download/v2.0.5/PodWalk.ipa",
-          "size": 4419390,
           "minOSVersion": "16.0"
         }
       ]
