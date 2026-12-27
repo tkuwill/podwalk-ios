@@ -80,17 +80,17 @@ To preserve the authentic classic portable-player spirit of letting the device d
 PodWalk reads locally embedded lyrics exposed by iOS (`MPMediaItem.lyrics`). Streaming-only tracks whose lyrics are fetched dynamically inside Apple Music are not accessible to third-party apps due to iOS privacy/API limits.
 
 ### What is the MyMood Channels time-of-day schedule? Does it auto-switch?
-Starting from `v2.0.10`, **MyMood Channels** follows the exact classic portable-player schedule (based on your device's local clock):
+Starting from `v2.0.10`, **MyMood Channels** follows the exact classic portable-player schedule (based on your device's local clock). In **`v2.1.3`**, time-of-day selection was refined so each slot combines songs that fit **either** of its paired moods (rather than averaging the two), keeping every time slot well-stocked and balanced:
 
-| Time-of-Day Channel | Hours |
-| :--- | :--- |
-| **Morning** | `05:00 – 09:59` |
-| **Daytime** | `10:00 – 15:59` |
-| **Evening** | `16:00 – 18:59` |
-| **Night** | `19:00 – 23:59` |
-| **Midnight** | `00:00 – 04:59` |
+| Time-of-Day Channel | Hours | Paired Mood Pool (`v2.1.3+`) |
+| :--- | :--- | :--- |
+| **Morning** | `05:00 – 09:59` | Relax + Upbeat |
+| **Daytime** | `10:00 – 15:59` | Upbeat + Energetic |
+| **Evening** | `16:00 – 18:59` | Lounge + Mellow |
+| **Night** | `19:00 – 23:59` | Emotional + Lounge |
+| **Midnight** | `00:00 – 04:59` | Mellow + Relax |
 
-Real-device overnight testing (without closing the app) confirmed automatic slot switching (e.g., `22:14` **Night** → `04:57` **Midnight**). After updating to `v2.0.10`, the `00:00` (**Midnight**) and `05:00` (**Morning**) boundaries align precisely with classic hardware.
+Real-device all-day testing (without closing the app) confirmed smooth automatic slot switching across the full day (`09:17` **Morning** → `10:57` **Daytime** → `16:11` **Evening** → `22:14` **Night** → `04:57` **Midnight**). After updating to `v2.0.10+`, the `00:00` (**Midnight**) and `05:00` (**Morning**) boundaries align precisely with classic hardware.
 
 ### Real-Device Compatibility & Clock Alarm Behavior
 PodWalk has been tested on real hardware across multiple iOS versions:

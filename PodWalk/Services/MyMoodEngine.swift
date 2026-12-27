@@ -451,7 +451,7 @@ enum MyMoodEngine {
             case .emotional:
                 return (4, 0.16, isTinyLibrary ? 1 : 10, 2)
             case .timeOfDay:
-                return (3, 0.14, isTinyLibrary ? 2 : 10, 99)
+                return (4, 0.14, isTinyLibrary ? 2 : 10, 99)
             case .allShuffle:
                 return (0, 1.0, total, 99)
             }
@@ -859,7 +859,7 @@ enum MyMoodEngine {
 
         switch slot {
         case .morning:
-            var s = (relax + upbeat) / 2
+            var s = max(relax, upbeat)
             if !words.isDisjoint(with: ["morning", "sunrise", "wake", "dawn", "sunshine", "coffee"])
                 || matchesAnySubstring(title, ["早安", "早晨", "清晨", "晨光", "朝陽", "朝阳", "曙光", "朝"]) {
                 s += 3
@@ -868,7 +868,7 @@ enum MyMoodEngine {
             return s
 
         case .daytime:
-            var s = (upbeat + energetic) / 2
+            var s = max(upbeat, energetic)
             if !words.isDisjoint(with: ["day", "daytime", "sunny", "summer", "sky", "blue"])
                 || matchesAnySubstring(title, ["白天", "晴天", "陽光", "阳光", "藍天", "蓝天", "夏日"]) {
                 s += 2
@@ -877,7 +877,7 @@ enum MyMoodEngine {
             return s
 
         case .evening:
-            var s = (lounge + mellow) / 2
+            var s = max(lounge, mellow)
             if !words.isDisjoint(with: ["sunset", "evening", "twilight", "dusk", "amber"])
                 || matchesAnySubstring(title, ["黃昏", "黄昏", "傍晚", "夕陽", "夕阳", "日落", "暮色"]) {
                 s += 3
@@ -886,7 +886,7 @@ enum MyMoodEngine {
             return s
 
         case .night:
-            var s = (emotional + lounge) / 2
+            var s = max(emotional, lounge)
             if !words.isDisjoint(with: ["night", "moon", "moonlight", "starlight", "evening"])
                 || matchesAnySubstring(title, ["夜晚", "夜色", "月光", "星空", "星夜", "今夜", "晚風", "晚风"]) {
                 s += 3
@@ -895,7 +895,7 @@ enum MyMoodEngine {
             return s
 
         case .midnight:
-            var s = (mellow + relax) / 2
+            var s = max(mellow, relax)
             if item.isAmbientOrNewAgeGenre && item.track.duration >= 135 {
                 s += 2
             }
