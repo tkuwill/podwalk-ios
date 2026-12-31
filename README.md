@@ -77,17 +77,17 @@ Modern music apps show you too much — algorithmic recommendations, radio feeds
 ## Quick Install
 
 - **Direct IPA Download (Recommended)**: Grab `PodWalk.ipa` from **[Releases](https://github.com/tkuwill/podwalk-ios/releases/latest)** and sideload with **Sideloadly**.
-- **AltStore Classic / SideStore Source** (auto-updates):
+- **AltStore Classic / SideStore / BariStore Source** (auto-updates):
   ```text
   https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/source.json
   ```
-- **Full Step-by-Step Guide & FAQ** (Sideloadly wireless refresh, SideStore, GitHub Actions build, EQ & music source notes):
+- **Full Step-by-Step Guide & FAQ** (Sideloadly wireless refresh, BariStore / SideStore, GitHub Actions build, EQ & music source notes):
   → **[Read `docs/INSTALL.md`](docs/INSTALL.md)**
 
 > [!IMPORTANT]
 > **Sideloading Account & SideStore Notice**:
-> - **Use a secondary/burner Apple ID**: For account safety, we strongly recommend creating a **dedicated secondary free Apple ID** for sideloading tools (Sideloadly / AltStore / SideStore) instead of entering your primary Apple ID.
-> - **SideStore new-login outage (`-20970`)**: SideStore is currently experiencing a widespread Apple authentication issue that blocks **new sign-ins**. Until SideStore releases an official fix, please use **Sideloadly** instead (see [`docs/INSTALL.md`](docs/INSTALL.md#method-2-altstore-classic--sidestore-source-auto-updates) for details).
+> - **Use a secondary/burner Apple ID**: For account safety, we strongly recommend creating a **dedicated secondary free Apple ID** for sideloading tools (Sideloadly / AltStore / SideStore / BariStore) instead of entering your primary Apple ID.
+> - **SideStore new-login outage (`-20970`)**: SideStore is currently experiencing a widespread Apple authentication issue that blocks **new sign-ins**. Until SideStore releases an official fix, please use **Sideloadly** (PC) or **[BariStore](https://github.com/barismd/BariStore)** (PC-free via `a-Shell`, uses `source.json`, and does not take up a free sideload slot — see [`docs/INSTALL.md`](docs/INSTALL.md#method-2-altstore-classic--sidestore--baristore-source-auto-updates)).
 
 ---
 

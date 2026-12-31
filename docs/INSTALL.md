@@ -10,7 +10,9 @@ No Mac or paid Apple Developer account is required — you can install PodWalk o
 
 > [!IMPORTANT]
 > **Account Safety Recommendation — Use a Secondary (Burner) Apple ID**:
-> Sideloading tools (Sideloadly, AltStore, SideStore) require signing in with an Apple ID to generate a 7-day free signing certificate. To keep your main iCloud / App Store account completely isolated from Apple security cooldowns or third-party login issues, **we strongly recommend registering a dedicated free secondary Apple ID** solely for sideloading rather than using your primary Apple ID.
+> Sideloading tools (Sideloadly, AltStore, SideStore, BariStore) require signing in with an Apple ID to generate a 7-day free signing certificate. To keep your main iCloud / App Store account completely isolated from Apple security cooldowns or third-party login issues, **we strongly recommend registering a dedicated free secondary Apple ID** solely for sideloading rather than using your primary Apple ID.
+>
+> *Tip for brand-new Apple IDs: After registering a new secondary account, sign in normally once (e.g., via `account.apple.com` or the App Store) and avoid rapid repeated login retries in sideloading tools, which can trigger Apple's automated 24-hour account security review.*
 
 ---
 
@@ -29,25 +31,25 @@ No Mac or paid Apple Developer account is required — you can install PodWalk o
 
 ---
 
-## Method 2: AltStore Classic / SideStore Source (Auto-Updates)
+## Method 2: AltStore Classic / SideStore / BariStore Source (Auto-Updates)
 
 > [!WARNING]
 > **Known SideStore Outage — New Logins Currently Broken (`-20970`)**:
 > Due to recent Apple authentication changes, official SideStore builds are currently failing **new sign-ins** with the misleading error *"Your account information was entered incorrectly (-20970)"*.
-> - **Not logged in yet?** Please use **Method 1 (Sideloadly)** for now and check [SideStore GitHub Issues](https://github.com/SideStore/SideStore/issues) for an official patch before trying SideStore again.
+> - **Not logged in yet?** Use **Method 1 (Sideloadly)** for desktop installs, or **[BariStore](https://github.com/barismd/BariStore)** below if you want PC-free on-device refresh while waiting for an official patch on [SideStore GitHub Issues](https://github.com/SideStore/SideStore/issues).
 > - **Already logged in to SideStore?** **Do not log out** until an official fix is released.
 > - **Safety tip**: Do not spam login retries (may trigger a 24-hour Apple ID security cooldown), and avoid installing untrusted unofficial patched SideStore IPAs.
 
-If you already use [AltStore Classic](https://altstore.io/) or [SideStore](https://sidestore.io/), add PodWalk's official source to install and receive automatic updates:
+If you use [BariStore](https://github.com/barismd/BariStore) *(PC-free via `a-Shell`, does **not** consume one of the 3 free sideload App slots — follow its official GitHub guide for initial setup)*, [AltStore Classic](https://altstore.io/), or [SideStore](https://sidestore.io/), add PodWalk's official source to install and receive automatic updates:
 
-1. Open AltStore Classic or SideStore → **Sources** → **`+`**.
+1. Open BariStore, AltStore Classic, or SideStore → **Sources** → **`+`**.
 2. Paste this URL:
    ```text
    https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/source.json
    ```
 3. Install **PodWalk** from the added source.
 
-> **Important**: Avoid mixing Sideloadly and SideStore/AltStore with the same free Apple ID — signing on one revokes the other's certificate.
+> **Important**: Avoid mixing Sideloadly and BariStore/SideStore/AltStore with the same free Apple ID — signing on one revokes the other's certificate.
 
 ---
 

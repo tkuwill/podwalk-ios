@@ -10,7 +10,9 @@
 
 > [!IMPORTANT]
 > **帳號安全建議：請使用「小號／副帳號」免費 Apple ID**
-> 所有側載工具（Sideloadly、AltStore、SideStore）都需要登入 Apple ID 以申請 7 天免費開發者簽章。為了讓你的主力 iCloud／App Store 帳號完全隔離風險、避免觸發 Apple 安全冷卻或第三方登入問題，**強烈建議另外申請一隻專用的免費 Apple ID 副帳號（小號）**來側載，不要直接填入主帳號。
+> 所有側載工具（Sideloadly、AltStore、SideStore、BariStore）都需要登入 Apple ID 以申請 7 天免費開發者簽章。為了讓你的主力 iCloud／App Store 帳號完全隔離風險、避免觸發 Apple 安全冷卻或第三方登入問題，**強烈建議另外申請一隻專用的免費 Apple ID 副帳號（小號）**來側載，不要直接填入主帳號。
+>
+> *新辦小號提醒：剛註冊完的全新小號，建議先正常登入一次（例如瀏覽器登入 `account.apple.com` 或 App Store 正常啟用一下），並避免短時間內在側載工具反覆嘗試登入，否則容易觸發 Apple 的 24 小時自動安全審查。*
 
 ---
 
@@ -29,25 +31,25 @@
 
 ---
 
-## 方法二：AltStore Classic / SideStore 軟體源（支援自動更新）
+## 方法二：AltStore Classic / SideStore / BariStore 軟體源（支援自動更新）
 
 > [!WARNING]
 > **SideStore 已知災情：目前無法進行新登入（錯誤碼 `-20970`）**
 > 由於 Apple 近期收緊登入驗證機制，官方版 SideStore 目前在全球範圍內無法完成**全新登入**，會誤報「`Your account information was entered incorrectly. (-20970)`」（並非密碼打錯）。
-> - **尚未登入 SideStore**：請暫時改用 **方法一（Sideloadly）** 安裝，並留意 [SideStore 官方 GitHub Issues](https://github.com/SideStore/SideStore/issues) 等待官方釋出修復版。
+> - **尚未登入 SideStore**：電腦安裝請暫時改用 **方法一（Sideloadly）**；若希望免電腦在手機上自動更新／續簽，目前可改用下方的 **[BariStore](https://github.com/barismd/BariStore)**，並留意 [SideStore 官方 GitHub Issues](https://github.com/SideStore/SideStore/issues) 等待修復。
 > - **原本已經登入 SideStore**：在官方修好之前**請勿登出**。
 > - **安全提醒**：切勿反覆嘗試登入（容易觸發 Apple ID 24 小時安全冷卻），也不要下載來路不明的民間魔改修復版 SideStore IPA。
 
-若你原本就有安裝 [AltStore Classic](https://altstore.io/) 或 [SideStore](https://sidestore.io/)，可直接訂閱官方軟體源並自動接收新版推送：
+若你使用 [BariStore](https://github.com/barismd/BariStore) *（免電腦，跑在 `a-Shell` 內，**不佔用免費帳號的 3 個側載 App 名額**——初始設定請依 BariStore 官方 GitHub 最新教學操作）*、[AltStore Classic](https://altstore.io/) 或 [SideStore](https://sidestore.io/)，可直接訂閱官方軟體源並自動接收新版推送：
 
-1. 開啟 AltStore Classic 或 SideStore → **Sources** → **`+`**。
+1. 開啟 BariStore、AltStore Classic 或 SideStore → **Sources** → **`+`**。
 2. 貼上以下網址：
    ```text
    https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/source.json
    ```
 3. 在新增的軟體源中找到 **PodWalk** 並點選安裝。
 
-> **重要提醒**：請勿以同一個免費 Apple ID 同時混用 Sideloadly 與 SideStore／AltStore，以免簽章憑證互相覆蓋失效。
+> **重要提醒**：請勿以同一個免費 Apple ID 同時混用 Sideloadly 與 BariStore／SideStore／AltStore，以免簽章憑證互相覆蓋失效。
 
 ---
 
