@@ -8,6 +8,10 @@
 
 完全不需要 Mac 或付費開發者帳號——只要有**免費 Apple ID**，就能把 PodWalk 側載到 **iOS 16.0+** 的 iPhone 上使用。
 
+> [!IMPORTANT]
+> **帳號安全建議：請使用「小號／副帳號」免費 Apple ID**
+> 所有側載工具（Sideloadly、AltStore、SideStore）都需要登入 Apple ID 以申請 7 天免費開發者簽章。為了讓你的主力 iCloud／App Store 帳號完全隔離風險、避免觸發 Apple 安全冷卻或第三方登入問題，**強烈建議另外申請一隻專用的免費 Apple ID 副帳號（小號）**來側載，不要直接填入主帳號。
+
 ---
 
 ## 方法一：直接下載 IPA ＋ Sideloadly（Windows / macOS 推薦）
@@ -26,6 +30,13 @@
 ---
 
 ## 方法二：AltStore Classic / SideStore 軟體源（支援自動更新）
+
+> [!WARNING]
+> **SideStore 已知災情：目前無法進行新登入（錯誤碼 `-20970`）**
+> 由於 Apple 近期收緊登入驗證機制，官方版 SideStore 目前在全球範圍內無法完成**全新登入**，會誤報「`Your account information was entered incorrectly. (-20970)`」（並非密碼打錯）。
+> - **尚未登入 SideStore**：請暫時改用 **方法一（Sideloadly）** 安裝，並留意 [SideStore 官方 GitHub Issues](https://github.com/SideStore/SideStore/issues) 等待官方釋出修復版。
+> - **原本已經登入 SideStore**：在官方修好之前**請勿登出**。
+> - **安全提醒**：切勿反覆嘗試登入（容易觸發 Apple ID 24 小時安全冷卻），也不要下載來路不明的民間魔改修復版 SideStore IPA。
 
 若你原本就有安裝 [AltStore Classic](https://altstore.io/) 或 [SideStore](https://sidestore.io/)，可直接訂閱官方軟體源並自動接收新版推送：
 

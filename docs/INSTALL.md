@@ -8,6 +8,10 @@
 
 No Mac or paid Apple Developer account is required — you can install PodWalk on **iOS 16.0+** using a **free Apple ID**.
 
+> [!IMPORTANT]
+> **Account Safety Recommendation — Use a Secondary (Burner) Apple ID**:
+> Sideloading tools (Sideloadly, AltStore, SideStore) require signing in with an Apple ID to generate a 7-day free signing certificate. To keep your main iCloud / App Store account completely isolated from Apple security cooldowns or third-party login issues, **we strongly recommend registering a dedicated free secondary Apple ID** solely for sideloading rather than using your primary Apple ID.
+
 ---
 
 ## Method 1: Direct Download + Sideloadly (Windows / macOS)
@@ -26,6 +30,13 @@ No Mac or paid Apple Developer account is required — you can install PodWalk o
 ---
 
 ## Method 2: AltStore Classic / SideStore Source (Auto-Updates)
+
+> [!WARNING]
+> **Known SideStore Outage — New Logins Currently Broken (`-20970`)**:
+> Due to recent Apple authentication changes, official SideStore builds are currently failing **new sign-ins** with the misleading error *"Your account information was entered incorrectly (-20970)"*.
+> - **Not logged in yet?** Please use **Method 1 (Sideloadly)** for now and check [SideStore GitHub Issues](https://github.com/SideStore/SideStore/issues) for an official patch before trying SideStore again.
+> - **Already logged in to SideStore?** **Do not log out** until an official fix is released.
+> - **Safety tip**: Do not spam login retries (may trigger a 24-hour Apple ID security cooldown), and avoid installing untrusted unofficial patched SideStore IPAs.
 
 If you already use [AltStore Classic](https://altstore.io/) or [SideStore](https://sidestore.io/), add PodWalk's official source to install and receive automatic updates:
 

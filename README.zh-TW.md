@@ -76,13 +76,18 @@
 
 ## 快速安裝
 
-- **直接下載 IPA**：前往 **[Releases](https://github.com/tkuwill/podwalk-ios/releases/latest)** 下載 `PodWalk.ipa`，使用 **Sideloadly** 側載至 iPhone。
+- **直接下載 IPA（目前推薦）**：前往 **[Releases](https://github.com/tkuwill/podwalk-ios/releases/latest)** 下載 `PodWalk.ipa`，使用 **Sideloadly** 側載至 iPhone。
 - **AltStore Classic / SideStore 軟體源**（支援自動更新）：
   ```text
   https://raw.githubusercontent.com/tkuwill/podwalk-ios/master/source.json
   ```
 - **完整圖文安裝教學與常見問題**（Sideloadly 無線自動續簽、SideStore、GitHub Actions 自行編譯、EQ 與音樂來源說明）：
   → **[閱讀 `docs/INSTALL.zh-TW.md`](docs/INSTALL.zh-TW.md)**
+
+> [!IMPORTANT]
+> **側載帳號安全與 SideStore 現況提醒**：
+> - **建議使用小號／副帳號 Apple ID**：為了保護主帳號安全，使用任何側載工具（Sideloadly／AltStore／SideStore）時，強烈建議另辦一隻**專用的免費 Apple ID 副帳號（小號）**，不要直接使用你的主帳號登入。
+> - **SideStore 目前無法新登入（`-20970` 災情）**：由於 Apple 收緊驗證機制，SideStore 目前正處於全球性的**無法新登入**狀態。在官方釋出修復版之前，建議先改用 **Sideloadly** 安裝（詳見 [`docs/INSTALL.zh-TW.md`](docs/INSTALL.zh-TW.md#方法二altstore-classic--sidestore-軟體源支援自動更新)）。
 
 ---
 
